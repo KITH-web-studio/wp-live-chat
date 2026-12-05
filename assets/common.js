@@ -233,6 +233,16 @@
             if (time) byline.append(time);
             node.append(byline);
         }
+        if (message.quote) {
+            const quote = document.createElement('blockquote');
+            quote.className = 'kith-message-quote';
+            const source = document.createElement('strong');
+            source.textContent = message.quote.author || (message.quote.source === 'visitor' ? strings.guest : strings.operator);
+            const excerpt = document.createElement('span');
+            excerpt.textContent = message.quote.body;
+            quote.append(source, excerpt);
+            content.append(quote);
+        }
         if (message.contact) content.append(makeContactSummary(message.contact));
         if (message.body) {
             const text = document.createElement('p');

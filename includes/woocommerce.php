@@ -77,24 +77,27 @@ final class WooCommerce
     public static function legacy_query(array $query, array $args): array
     {
         if (isset($args[self::QUERY_VAR])) {
-            $query['meta_query'][] = self::metadata_query((int) $args[self::QUERY_VAR]);
+            $query['meta_query'][] = self::metadata_query((array) $args[self::QUERY_VAR]);
+        }
+        if (!empty($args['kith_chat_linked_only'])) {
+            $query['meta_query'][] = ['key' => self::META, 'compare' => 'EXISTS'];
         }
         return $query;
     }
 
-    private static function metadata_query(int $conversation): array
+    private static function metadata_query(array $conversations): array
     {
-        return ['key' => self::META, 'value' => (string) $conversation];
+        return ['key' => self::META, 'value' => array_map('strval', $conversations), 'compare' => 'IN'];
     }
 
-    public static function orders(int $conversation): array
+    public static function orders(int|array $conversation): array
     {
         if (!function_exists('wc_get_orders') || !current_user_can('edit_shop_orders')) {
             return [];
         }
         $args = ['type' => 'shop_order', 'limit' => -1];
         if (class_exists(OrderUtil::class) && OrderUtil::custom_orders_table_usage_is_enabled()) {
-            $args['meta_query'] = [self::metadata_query($conversation)];
+            $args['meta_query'] = [self::metadata_query((array) $conversation)];
         } else {
             $args[self::QUERY_VAR] = $conversation;
         }
@@ -111,6 +114,21 @@ final class WooCommerce
             ];
         }
         return $result;
+    }
+
+    public static function paid_chat_orders(int $from, int $until): ?int
+    {
+        if (!function_exists('wc_get_orders') || !current_user_can('edit_shop_orders')) {
+            return null;
+        }
+        $args = ['type' => 'shop_order', 'limit' => 1, 'return' => 'ids', 'paginate' => true, 'date_paid' => $from . '...' . ($until - 1)];
+        if (class_exists(OrderUtil::class) && OrderUtil::custom_orders_table_usage_is_enabled()) {
+            $args['meta_query'] = [['key' => self::META, 'compare' => 'EXISTS']];
+        } else {
+            $args['kith_chat_linked_only'] = true;
+        }
+        $orders = wc_get_orders($args);
+        return (int) ($orders->total ?? 0);
     }
 
     public static function order_conversations(string $term): array

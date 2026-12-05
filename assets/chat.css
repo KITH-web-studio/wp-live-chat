@@ -130,6 +130,23 @@
 .kith .kith-older { padding: .4rem .8rem; font-size: 12px; }
 .kith-state, .kith-notice { padding: .38rem .8rem; font-size: 12px; }
 .kith-state { border-block-start: 1px solid var(--kith-line); color: var(--kith-muted); }
+
+.kith-message-quote {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 .35rem;
+    padding-inline-start: .5rem;
+    border-inline-start: 2px solid currentColor;
+    font-size: .85em;
+    overflow-wrap: anywhere;
+}
+
+.kith-message-quote span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
 .kith-notice { color: var(--kith-alert); background: var(--kith-alert-bg); }
 
 .kith-compose {

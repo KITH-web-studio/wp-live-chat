@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Kith Live Chat plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.16\n"
+"Project-Id-Version: Kith Live Chat 0.4.17\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/kith-live-chat\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -755,4 +755,145 @@ msgstr ""
 
 #: includes/screens.php:25
 msgid "Sending message"
+msgstr ""
+
+#: includes/appearance-screen.php:86
+msgid "Message outside working hours"
+msgstr ""
+
+#: includes/appearance.php:22
+msgid "We are outside working hours. Leave a message and we will reply when we return."
+msgstr ""
+
+#: includes/business-hours.php:24
+msgid "Choose working days and different opening and closing times."
+msgstr ""
+
+#: includes/business-hours.php:41
+msgid "Support hours"
+msgstr ""
+
+#: includes/business-hours.php:43
+msgid "Show an offline message outside working hours"
+msgstr ""
+
+#: includes/business-hours.php:45
+msgid "Working days"
+msgstr ""
+
+#: includes/business-hours.php:52 includes/reports.php:27
+msgid "From"
+msgstr ""
+
+#: includes/business-hours.php:53 includes/reports.php:28
+msgid "To"
+msgstr ""
+
+#: includes/reports.php:24 includes/screens.php:287
+msgid "Chat report"
+msgstr ""
+
+#: includes/reports.php:32
+msgid "Choose a date range of up to 366 days."
+msgstr ""
+
+#: includes/reports.php:69
+msgid "New conversations"
+msgstr ""
+
+#: includes/reports.php:70
+msgid "Conversations with a reply"
+msgstr ""
+
+#: includes/reports.php:71
+msgid "Average first reply time (minutes)"
+msgstr ""
+
+#: includes/reports.php:75
+msgid "Linked orders paid in this period"
+msgstr ""
+
+#: includes/rest.php:132
+msgid "Choose a feedback option."
+msgstr ""
+
+#: includes/rest.php:262
+msgid "Internal notes support text only."
+msgstr ""
+
+#: includes/screens.php:51
+msgid "Reply to message"
+msgstr ""
+
+#: includes/screens.php:52 includes/screens.php:419
+msgid "Internal note"
+msgstr ""
+
+#: includes/screens.php:53
+msgid "Write a note for your team…"
+msgstr ""
+
+#: includes/screens.php:54
+msgid "The visitor said the issue was resolved."
+msgstr ""
+
+#: includes/screens.php:55
+msgid "The visitor said the issue was not resolved."
+msgstr ""
+
+#: includes/screens.php:56
+msgid "This chat link has expired."
+msgstr ""
+
+#: includes/screens.php:189
+msgid "Did we resolve your issue?"
+msgstr ""
+
+#: includes/screens.php:192
+msgid "Thanks for the feedback."
+msgstr ""
+
+#: includes/screens.php:287
+msgid "Reports"
+msgstr ""
+
+#: includes/screens.php:365
+msgid "Previous conversations"
+msgstr ""
+
+#: includes/screens.php:421
+msgid "Remove quote"
+msgstr ""
+
+#: includes/screens.php:480
+msgid "Email visitors about unread replies"
+msgstr ""
+
+#: includes/store.php:160
+msgid "This conversation is open again."
+msgstr ""
+
+#: includes/store.php:259
+msgid "The quoted message is unavailable."
+msgstr ""
+
+#, php-format
+#: includes/visitor-email.php:65
+msgid "[%s] You have a new chat reply"
+msgstr ""
+
+#: includes/visitor-email.php:66
+msgid "Support replied to your message. Open the conversation to read the reply:"
+msgstr ""
+
+#: includes/screens.php:441
+msgid "Internal notes"
+msgstr ""
+
+#: includes/screens.php:446
+msgid "Add note"
+msgstr ""
+
+#: includes/screens.php:449
+msgid "Load earlier notes"
 msgstr ""

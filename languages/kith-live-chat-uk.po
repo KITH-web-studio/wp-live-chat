@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.16\n"
+"Project-Id-Version: Kith Live Chat 0.4.17\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -750,3 +750,144 @@ msgstr "Приховати привітання"
 #: includes/screens.php:25
 msgid "Sending message"
 msgstr "Повідомлення надсилається"
+
+#: includes/appearance-screen.php:86
+msgid "Message outside working hours"
+msgstr "Повідомлення поза робочим часом"
+
+#: includes/appearance.php:22
+msgid "We are outside working hours. Leave a message and we will reply when we return."
+msgstr "Зараз неробочий час. Залиште повідомлення, і ми відповімо, коли повернемося."
+
+#: includes/business-hours.php:24
+msgid "Choose working days and different opening and closing times."
+msgstr "Виберіть робочі дні та вкажіть різний час початку й завершення."
+
+#: includes/business-hours.php:41
+msgid "Support hours"
+msgstr "Графік підтримки"
+
+#: includes/business-hours.php:43
+msgid "Show an offline message outside working hours"
+msgstr "Показувати повідомлення поза робочим часом"
+
+#: includes/business-hours.php:45
+msgid "Working days"
+msgstr "Робочі дні"
+
+#: includes/business-hours.php:52 includes/reports.php:27
+msgid "From"
+msgstr "З"
+
+#: includes/business-hours.php:53 includes/reports.php:28
+msgid "To"
+msgstr "До"
+
+#: includes/reports.php:24 includes/screens.php:287
+msgid "Chat report"
+msgstr "Звіт про чат"
+
+#: includes/reports.php:32
+msgid "Choose a date range of up to 366 days."
+msgstr "Виберіть період до 366 днів."
+
+#: includes/reports.php:69
+msgid "New conversations"
+msgstr "Нові діалоги"
+
+#: includes/reports.php:70
+msgid "Conversations with a reply"
+msgstr "Діалоги з відповіддю"
+
+#: includes/reports.php:71
+msgid "Average first reply time (minutes)"
+msgstr "Середній час першої відповіді (хв)"
+
+#: includes/reports.php:75
+msgid "Linked orders paid in this period"
+msgstr "Пов’язані замовлення, оплачені за цей період"
+
+#: includes/rest.php:132
+msgid "Choose a feedback option."
+msgstr "Виберіть оцінку."
+
+#: includes/rest.php:262
+msgid "Internal notes support text only."
+msgstr "У внутрішній нотатці можна зберегти лише текст."
+
+#: includes/screens.php:51
+msgid "Reply to message"
+msgstr "Відповісти на повідомлення"
+
+#: includes/screens.php:52 includes/screens.php:419
+msgid "Internal note"
+msgstr "Внутрішня нотатка"
+
+#: includes/screens.php:53
+msgid "Write a note for your team…"
+msgstr "Напишіть нотатку для команди…"
+
+#: includes/screens.php:54
+msgid "The visitor said the issue was resolved."
+msgstr "Клієнт підтвердив, що питання вирішено."
+
+#: includes/screens.php:55
+msgid "The visitor said the issue was not resolved."
+msgstr "Клієнт повідомив, що питання залишилося відкритим."
+
+#: includes/screens.php:56
+msgid "This chat link has expired."
+msgstr "Термін дії посилання на чат минув."
+
+#: includes/screens.php:189
+msgid "Did we resolve your issue?"
+msgstr "Ми вирішили ваше питання?"
+
+#: includes/screens.php:192
+msgid "Thanks for the feedback."
+msgstr "Дякуємо за відгук."
+
+#: includes/screens.php:287
+msgid "Reports"
+msgstr "Звіти"
+
+#: includes/screens.php:365
+msgid "Previous conversations"
+msgstr "Попередні діалоги"
+
+#: includes/screens.php:421
+msgid "Remove quote"
+msgstr "Прибрати цитату"
+
+#: includes/screens.php:480
+msgid "Email visitors about unread replies"
+msgstr "Сповіщати клієнтів про непрочитані відповіді електронною поштою"
+
+#: includes/store.php:160
+msgid "This conversation is open again."
+msgstr "Діалог знову відкритий."
+
+#: includes/store.php:259
+msgid "The quoted message is unavailable."
+msgstr "Цитоване повідомлення недоступне."
+
+#, php-format
+#: includes/visitor-email.php:65
+msgid "[%s] You have a new chat reply"
+msgstr "[%s] У вас нова відповідь у чаті"
+
+#: includes/visitor-email.php:66
+msgid "Support replied to your message. Open the conversation to read the reply:"
+msgstr "Підтримка відповіла на ваше повідомлення. Відкрийте діалог, щоб прочитати відповідь:"
+
+#: includes/screens.php:441
+msgid "Internal notes"
+msgstr "Внутрішні нотатки"
+
+#: includes/screens.php:446
+msgid "Add note"
+msgstr "Додати нотатку"
+
+#: includes/screens.php:449
+msgid "Load earlier notes"
+msgstr "Завантажити давніші нотатки"

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.16\n"
+"Project-Id-Version: Kith Live Chat 0.4.17\n"
 "Language: ru_RU\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -750,3 +750,144 @@ msgstr "Скрыть приветствие"
 #: includes/screens.php:25
 msgid "Sending message"
 msgstr "Сообщение отправляется"
+
+#: includes/appearance-screen.php:86
+msgid "Message outside working hours"
+msgstr "Сообщение вне рабочего времени"
+
+#: includes/appearance.php:22
+msgid "We are outside working hours. Leave a message and we will reply when we return."
+msgstr "Сейчас нерабочее время. Оставьте сообщение, и мы ответим, когда вернёмся."
+
+#: includes/business-hours.php:24
+msgid "Choose working days and different opening and closing times."
+msgstr "Выберите рабочие дни и укажите разное время начала и окончания."
+
+#: includes/business-hours.php:41
+msgid "Support hours"
+msgstr "График поддержки"
+
+#: includes/business-hours.php:43
+msgid "Show an offline message outside working hours"
+msgstr "Показывать сообщение вне рабочего времени"
+
+#: includes/business-hours.php:45
+msgid "Working days"
+msgstr "Рабочие дни"
+
+#: includes/business-hours.php:52 includes/reports.php:27
+msgid "From"
+msgstr "С"
+
+#: includes/business-hours.php:53 includes/reports.php:28
+msgid "To"
+msgstr "По"
+
+#: includes/reports.php:24 includes/screens.php:287
+msgid "Chat report"
+msgstr "Отчёт по чату"
+
+#: includes/reports.php:32
+msgid "Choose a date range of up to 366 days."
+msgstr "Выберите период до 366 дней."
+
+#: includes/reports.php:69
+msgid "New conversations"
+msgstr "Новые диалоги"
+
+#: includes/reports.php:70
+msgid "Conversations with a reply"
+msgstr "Диалоги с ответом"
+
+#: includes/reports.php:71
+msgid "Average first reply time (minutes)"
+msgstr "Среднее время первого ответа (мин)"
+
+#: includes/reports.php:75
+msgid "Linked orders paid in this period"
+msgstr "Связанные заказы, оплаченные за этот период"
+
+#: includes/rest.php:132
+msgid "Choose a feedback option."
+msgstr "Выберите оценку."
+
+#: includes/rest.php:262
+msgid "Internal notes support text only."
+msgstr "Во внутренней заметке можно сохранить только текст."
+
+#: includes/screens.php:51
+msgid "Reply to message"
+msgstr "Ответить на сообщение"
+
+#: includes/screens.php:52 includes/screens.php:419
+msgid "Internal note"
+msgstr "Внутренняя заметка"
+
+#: includes/screens.php:53
+msgid "Write a note for your team…"
+msgstr "Напишите заметку для команды…"
+
+#: includes/screens.php:54
+msgid "The visitor said the issue was resolved."
+msgstr "Клиент подтвердил, что вопрос решён."
+
+#: includes/screens.php:55
+msgid "The visitor said the issue was not resolved."
+msgstr "Клиент сообщил, что вопрос остался открытым."
+
+#: includes/screens.php:56
+msgid "This chat link has expired."
+msgstr "Срок действия ссылки на чат истёк."
+
+#: includes/screens.php:189
+msgid "Did we resolve your issue?"
+msgstr "Мы решили ваш вопрос?"
+
+#: includes/screens.php:192
+msgid "Thanks for the feedback."
+msgstr "Спасибо за отзыв."
+
+#: includes/screens.php:287
+msgid "Reports"
+msgstr "Отчёты"
+
+#: includes/screens.php:365
+msgid "Previous conversations"
+msgstr "Предыдущие диалоги"
+
+#: includes/screens.php:421
+msgid "Remove quote"
+msgstr "Убрать цитату"
+
+#: includes/screens.php:480
+msgid "Email visitors about unread replies"
+msgstr "Сообщать клиентам о непрочитанных ответах по почте"
+
+#: includes/store.php:160
+msgid "This conversation is open again."
+msgstr "Диалог снова открыт."
+
+#: includes/store.php:259
+msgid "The quoted message is unavailable."
+msgstr "Цитируемое сообщение недоступно."
+
+#, php-format
+#: includes/visitor-email.php:65
+msgid "[%s] You have a new chat reply"
+msgstr "[%s] У вас новый ответ в чате"
+
+#: includes/visitor-email.php:66
+msgid "Support replied to your message. Open the conversation to read the reply:"
+msgstr "Поддержка ответила на ваше сообщение. Откройте диалог, чтобы прочитать ответ:"
+
+#: includes/screens.php:441
+msgid "Internal notes"
+msgstr "Внутренние заметки"
+
+#: includes/screens.php:446
+msgid "Add note"
+msgstr "Добавить заметку"
+
+#: includes/screens.php:449
+msgid "Load earlier notes"
+msgstr "Загрузить более ранние заметки"

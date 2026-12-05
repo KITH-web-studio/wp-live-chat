@@ -48,6 +48,10 @@ final class Screens
                 'closeImage' => __('Close image', 'kith-live-chat'),
                 'purchaseAfterChat' => __('Purchase after chat', 'kith-live-chat'),
                 'noSearchResults' => __('No results found.', 'kith-live-chat'),
+                'replyToMessage' => __('Reply to message', 'kith-live-chat'),
+                'feedbackYes' => __('The visitor said the issue was resolved.', 'kith-live-chat'),
+                'feedbackNo' => __('The visitor said the issue was not resolved.', 'kith-live-chat'),
+                'chatLinkExpired' => __('This chat link has expired.', 'kith-live-chat'),
             ],
         ];
     }
@@ -79,9 +83,11 @@ final class Screens
             'config' => self::script_config() + [
                 'sessionKey' => 'kith-live-chat:' . wp_parse_url(home_url('/'), PHP_URL_PATH),
                 'pageQueryKeys' => PageContext::QUERY_KEYS,
+                'hours' => BusinessHours::widget_config(),
+                'nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
             ],
             'styles' => [
-                self::deferred_asset_url('style', 'kith-chat-common', 'chat.css'),
+                self::deferred_asset_url('style', 'kith-chat-common', 'chat.css', (string) filemtime(plugin_dir_path(FILE) . 'assets/chat.css')),
                 self::deferred_asset_url('style', 'kith-chat-widget', 'widget.css', self::widget_style_version()),
             ],
             'scripts' => [
@@ -176,6 +182,13 @@ final class Screens
                 </div>
                 <p class="kith-state" data-chat-state hidden></p>
                 <?php if (!$preview) : ?>
+                    <p class="kith-state" data-chat-offline hidden><?php echo esc_html($options['offline_text']); ?></p>
+                    <div class="kith-feedback" data-chat-feedback hidden>
+                        <p data-feedback-question><?php esc_html_e('Did we resolve your issue?', 'kith-live-chat'); ?></p>
+                        <button type="button" class="kith-secondary" data-feedback-rating="yes"><?php esc_html_e('Yes'); ?></button>
+                        <button type="button" class="kith-secondary" data-feedback-rating="no"><?php esc_html_e('No'); ?></button>
+                        <p data-feedback-done role="status" hidden><?php esc_html_e('Thanks for the feedback.', 'kith-live-chat'); ?></p>
+                    </div>
                     <?php self::contact_form(); ?>
                 <?php endif; ?>
                 <?php self::visitor_composer($id, $options['placeholder'], $preview); ?>
@@ -269,6 +282,7 @@ final class Screens
             add_action('admin_print_styles-' . $appearance_page, [AppearanceScreen::class, 'assets']);
         }
         add_submenu_page('kith-live-chat', __('Telegram and widget', 'kith-live-chat'), __('Settings', 'kith-live-chat'), 'manage_options', 'kith-live-chat-settings', [self::class, 'settings']);
+        add_submenu_page('kith-live-chat', __('Chat report', 'kith-live-chat'), __('Reports', 'kith-live-chat'), 'manage_options', Reports::PAGE, [Reports::class, 'render']);
     }
 
     public static function admin_assets(string $page): void
@@ -277,14 +291,15 @@ final class Screens
             return;
         }
         $base = plugin_dir_url(FILE) . 'assets/';
+        $directory = plugin_dir_path(FILE) . 'assets/';
         $shared = 'kith-chat-common';
         $images = 'kith-chat-images';
-        wp_enqueue_style($shared, $base . 'chat.css', [], VERSION);
-        wp_enqueue_style('kith-chat-inbox', $base . 'inbox.css', [$shared], VERSION);
-        wp_enqueue_script($shared, $base . 'common.js', [], VERSION, true);
+        wp_enqueue_style($shared, $base . 'chat.css', [], (string) filemtime($directory . 'chat.css'));
+        wp_enqueue_style('kith-chat-inbox', $base . 'inbox.css', [$shared], (string) filemtime($directory . 'inbox.css'));
+        wp_enqueue_script($shared, $base . 'common.js', [], (string) filemtime($directory . 'common.js'), true);
         wp_enqueue_script($images, $base . 'images.js', [$shared], VERSION, true);
         wp_enqueue_script('kith-chat-inbox-search', $base . 'inbox-search.js', [$images], VERSION, true);
-        wp_enqueue_script('kith-chat-inbox', $base . 'inbox.js', ['kith-chat-inbox-search'], VERSION, true);
+        wp_enqueue_script('kith-chat-inbox', $base . 'inbox.js', ['kith-chat-inbox-search'], (string) filemtime($directory . 'inbox.js'), true);
         wp_localize_script($shared, 'KithChatConfig', ['nonce' => wp_create_nonce('wp_rest')] + self::script_config());
     }
 
@@ -344,11 +359,17 @@ final class Screens
                                     <summary><span><?php esc_html_e('Linked orders', 'kith-live-chat'); ?></span><span data-order-purchase hidden></span></summary>
                                     <ul></ul>
                                 </details>
+                                <details class="kith-orders" data-account-history hidden>
+                                    <summary><?php esc_html_e('Previous conversations', 'kith-live-chat'); ?></summary>
+                                    <ul></ul>
+                                </details>
+                                <?php self::notes_panel(); ?>
                             </div>
                         </details>
                         <div class="kith-thread-content">
                             <?php self::message_search(); ?>
                             <p class="kith-state" data-delivery hidden></p>
+                            <p class="kith-state" data-visitor-feedback hidden></p>
                             <div class="kith-history-actions">
                                 <button type="button" class="kith-older" hidden><?php esc_html_e('Load earlier messages', 'kith-live-chat'); ?></button>
                                 <button type="button" data-history-newer hidden><?php esc_html_e('Load newer messages', 'kith-live-chat'); ?></button>
@@ -393,6 +414,13 @@ final class Screens
         ?>
         <form class="kith-compose">
             <p class="kith-notice" role="alert" hidden></p>
+            <div class="kith-quote-draft" data-quote-draft hidden>
+                <strong data-quote-author></strong>
+                <span data-quote-excerpt></span>
+                <button type="button" class="kith-quote-clear" data-clear-quote aria-label="<?php esc_attr_e('Remove quote', 'kith-live-chat'); ?>">
+                    <?php Appearance::icon('close'); ?>
+                </button>
+            </div>
             <div class="kith-compose-box">
                 <label class="kith-attach" title="<?php esc_attr_e('Attach file', 'kith-live-chat'); ?>">
                     <input class="kith-sr" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt"
@@ -407,6 +435,23 @@ final class Screens
             </div>
             <?php self::attachment_selection(); ?>
         </form>
+        <?php
+    }
+
+    private static function notes_panel(): void
+    {
+        ?>
+        <section class="kith-notes" aria-labelledby="kith-notes-title">
+            <h3 id="kith-notes-title"><?php esc_html_e('Internal notes', 'kith-live-chat'); ?></h3>
+            <form data-note-form>
+                <label class="screen-reader-text kith-sr" for="kith-note-body"><?php esc_html_e('Internal note', 'kith-live-chat'); ?></label>
+                <textarea id="kith-note-body" rows="2" maxlength="3500" required placeholder="<?php esc_attr_e('Write a note for your team…', 'kith-live-chat'); ?>"></textarea>
+                <p class="kith-notice" role="alert" hidden></p>
+                <button type="submit" class="kith-secondary"><?php esc_html_e('Add note', 'kith-live-chat'); ?></button>
+            </form>
+            <ul data-note-list aria-live="polite"></ul>
+            <button type="button" class="kith-secondary" data-note-older hidden><?php esc_html_e('Load earlier notes', 'kith-live-chat'); ?></button>
+        </section>
         <?php
     }
 
@@ -447,6 +492,9 @@ final class Screens
                         </tr>
                     <?php endforeach; ?>
                 </table>
+                <?php BusinessHours::fields(); ?>
+                <p><label><input type="checkbox" name="email_replies" value="1" <?php checked(VisitorEmail::enabled()); ?>>
+                    <?php esc_html_e('Email visitors about unread replies', 'kith-live-chat'); ?></label></p>
                 <p><button class="button button-primary" name="task" value="widget"><?php esc_html_e('Save widget settings', 'kith-live-chat'); ?></button></p>
             </form>
             <hr>
@@ -508,6 +556,14 @@ final class Screens
         $task = self::submitted('task');
         switch ($task) {
             case 'widget':
+                $hours = $_POST['hours'] ?? null;
+                if (is_array($hours)) {
+                    $result = BusinessHours::save(wp_unslash($hours));
+                    if (is_wp_error($result)) {
+                        break;
+                    }
+                    update_option(VisitorEmail::OPTION, self::submitted('email_replies') === '1' ? '1' : '0', false);
+                }
                 update_option('kith_chat_widget', self::submitted('widget') === '1' ? '1' : '0');
                 Contacts::save(['name' => self::submitted('contact_name'), 'email' => self::submitted('contact_email')]);
                 $result = __('Widget settings saved.', 'kith-live-chat');

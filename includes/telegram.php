@@ -171,6 +171,12 @@ final class Telegram
         }
 
         $fields = ['chat_id' => $group, 'message_thread_id' => $thread];
+        if ($message['reply_to']) {
+            $quoted = Store::message((int) $message['reply_to']);
+            if ($quoted && $quoted['telegram_group'] === $group && $quoted['telegram_message']) {
+                $fields['reply_parameters'] = ['message_id' => (int) $quoted['telegram_message'], 'allow_sending_without_reply' => true];
+            }
+        }
         $file = null;
         if (!$message['file_name']) {
             $method = 'sendMessage';
@@ -194,7 +200,10 @@ final class Telegram
         if (isset($fields['reply_markup']) && is_wp_error($result)
             && str_contains($result->get_error_message(), 'BUTTON_URL_INVALID')) {
             unset($fields['reply_markup']);
-            return self::call($token, $method, $fields, $file);
+            $result = self::call($token, $method, $fields, $file);
+        }
+        if (!is_wp_error($result) && !empty($result['message_id'])) {
+            $wpdb->update(Store::table('messages'), ['telegram_group' => $group, 'telegram_message' => (int) $result['message_id']], ['id' => $message['id']]);
         }
         return $result;
     }
@@ -253,7 +262,10 @@ final class Telegram
         if ($body === '' && !$file) {
             return true;
         }
-        $result = Store::append($id, 'telegram', $key, wp_html_excerpt($name, 100), $body, $file);
+        $quoted = Store::telegram_quote($id, $group, (int) ($message['reply_to_message']['message_id'] ?? 0));
+        $result = Store::append($id, 'telegram', $key, wp_html_excerpt($name, 100), $body, $file, [], [
+            'reply_to' => $quoted, 'telegram_group' => $group, 'telegram_message' => $telegram_id,
+        ]);
         return is_wp_error($result) ? $result : true;
     }
 

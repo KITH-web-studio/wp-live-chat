@@ -83,6 +83,7 @@ final class AppearanceScreen
                         </div>
                         <?php self::text_field('placeholder', __('Message field placeholder', 'kith-live-chat'), $texts, $text_defaults); ?>
                         <?php self::text_field('launcher_label', __('Button text and accessible name', 'kith-live-chat'), $texts, $text_defaults); ?>
+                        <?php self::text_field('offline_text', __('Message outside working hours', 'kith-live-chat'), $texts, $text_defaults); ?>
 
                         <?php if (!$localized) : ?>
                             <h2><?php esc_html_e('Colors', 'kith-live-chat'); ?></h2>

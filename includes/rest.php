@@ -15,11 +15,14 @@ final class Rest
         self::route('/visitor/contact', 'POST', 'visitor_contact', $visitor);
         self::route('/visitor/badge', 'GET', 'visitor_badge', $visitor);
         self::route('/visitor/read', 'POST', 'visitor_read', $visitor);
+        self::route('/visitor/feedback', 'POST', 'visitor_feedback', $visitor);
         self::route('/visitor/files/(?P<id>\d+)', 'GET', 'visitor_file', $visitor);
         self::route('/inbox', 'GET', 'inbox', $operator);
         self::route('/inbox/search', 'GET', 'search_inbox', $operator);
         self::route('/inbox/search/context', 'GET', 'search_context', $operator);
         self::route('/inbox/(?P<id>\d+)/reply', 'POST', 'staff_send', $operator);
+        self::route('/inbox/(?P<id>\d+)/note', 'POST', 'staff_note', $operator);
+        self::route('/inbox/(?P<id>\d+)/notes', 'GET', 'staff_notes', $operator);
         self::route('/inbox/(?P<id>\d+)/status', 'POST', 'staff_status', $operator);
         self::route('/inbox/(?P<id>\d+)/read', 'POST', 'staff_read', $operator);
         self::route('/inbox/files/(?P<id>\d+)', 'GET', 'staff_file', $operator);
@@ -49,7 +52,8 @@ final class Rest
         if (!get_option('kith_chat_widget', '1')) {
             return self::missing();
         }
-        if (!preg_match('/^[a-f0-9]{64}$/D', $request->get_header('X-Kith-Session'))) {
+        $token = (string) $request->get_header('X-Kith-Session');
+        if (!preg_match('/^[a-f0-9]{64}$/D', $token) && !VisitorEmail::looks_like_token($token)) {
             return new \WP_Error('kith_session', __('This chat session is invalid.', 'kith-live-chat'), ['status' => 403]);
         }
         return true;
@@ -62,7 +66,8 @@ final class Rest
 
     private static function visitor(\WP_REST_Request $request): ?array
     {
-        return Store::conversation('token_hash', self::token_hash($request));
+        $token = (string) $request->get_header('X-Kith-Session');
+        return VisitorEmail::looks_like_token($token) ? VisitorEmail::conversation($token) : Store::conversation('token_hash', self::token_hash($request));
     }
 
     private static function missing(): \WP_Error
@@ -116,6 +121,21 @@ final class Rest
         return ['ok' => true];
     }
 
+    public static function visitor_feedback(\WP_REST_Request $request): array|\WP_Error
+    {
+        $conversation = self::visitor($request);
+        if (!$conversation) {
+            return self::missing();
+        }
+        $rating = $request->get_param('rating');
+        $round = $request->get_param('round');
+        if (!in_array($rating, ['yes', 'no'], true) || !is_scalar($round) || !ctype_digit((string) $round)) {
+            return new \WP_Error('kith_feedback', __('Choose a feedback option.', 'kith-live-chat'), ['status' => 400]);
+        }
+        $saved = Store::save_feedback($conversation, (int) $round, $rating);
+        return is_wp_error($saved) ? $saved : ['feedback' => $saved];
+    }
+
     public static function visitor_send(\WP_REST_Request $request): array|\WP_Error
     {
         $payload = self::payload($request);
@@ -123,23 +143,29 @@ final class Rest
             return $payload;
         }
         $conversation = self::visitor($request);
+        if (!$conversation && VisitorEmail::looks_like_token($request->get_header('X-Kith-Session'))) {
+            return self::missing();
+        }
         $hash = self::token_hash($request);
         $key = 'guest:' . $payload['key'];
         if ($conversation && ($original = Store::seen_request((int) $conversation['id'], $key))) {
             WooCommerce::remember((int) $conversation['id']);
             return ['conversation' => (int) $conversation['id'], 'message' => $original];
         }
-        $identity = $conversation ? $hash : ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $identity = $conversation ? $conversation['token_hash'] : ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         $bucket = 'kith_' . ($conversation ? 'message_' : 'new_') . substr(hash('sha256', $identity), 0, 32);
         $count = (int) get_transient($bucket);
         if ($count >= ($conversation ? 20 : 10)) {
             return new \WP_Error('kith_rate', __('Please wait a minute before sending again.', 'kith-live-chat'), ['status' => 429]);
         }
         set_transient($bucket, $count + 1, MINUTE_IN_SECONDS);
+        $locale = $request->get_param('visitor_locale');
+        $locale = is_string($locale) ? str_replace('-', '_', $locale) : '';
         $result = Store::append(
             $conversation ? (int) $conversation['id'] : $hash,
             'visitor', $key, '', $payload['body'], $payload['file'],
-            PageContext::capture($request->get_param('page_url'), $request->get_param('page_title'))
+            PageContext::capture($request->get_param('page_url'), $request->get_param('page_title')),
+            ['visitor_user' => get_current_user_id(), 'visitor_locale' => preg_match('/^[a-z]{2,3}(?:_[a-zA-Z0-9]+){0,3}$/D', $locale) && strlen($locale) <= 20 ? $locale : '']
         );
         if (!is_wp_error($result)) {
             WooCommerce::remember($result['conversation']);
@@ -165,8 +191,11 @@ final class Rest
                 $data['selected']['visitor_page'] = Store::visitor_page($selected);
             }
             $data['selected']['delivery'] = Store::delivery($selected);
+            $data['selected']['notes'] = Store::notes($selected, self::cursor($request, 'notes_after'));
             if (self::cursor($request, 'orders')) {
-                $data['selected']['orders'] = WooCommerce::orders($selected);
+                $history = Store::account_history($conversation);
+                $data['selected']['history'] = $history;
+                $data['selected']['orders'] = WooCommerce::orders(array_merge([$selected], array_column($history, 'id')));
             }
             if ($conversation['tg_thread'] && $conversation['tg_group'] === Telegram::destination()) {
                 $data['selected']['telegram'] = 'https://t.me/c/' . substr($conversation['tg_group'], 4) . '/' . $conversation['tg_thread'];
@@ -196,7 +225,7 @@ final class Rest
         $id = self::cursor($request, 'message');
         $conversation = $selected ? Store::conversation('id', $selected) : null;
         $message = $id ? Store::message($id) : null;
-        if (!$conversation || !$message || (int) $message['conversation_id'] !== $selected) {
+        if (!$conversation || !$message || $message['source'] === 'note' || (int) $message['conversation_id'] !== $selected) {
             return self::missing();
         }
         $before = Store::timeline($conversation, 0, $id + 1, true, 25);
@@ -217,8 +246,32 @@ final class Rest
         $author = wp_html_excerpt(wp_get_current_user()->display_name, 100);
         return Store::append(
             (int) $request['id'], 'operator', 'staff:' . $payload['key'], $author,
-            $payload['body'], $payload['file']
+            $payload['body'], $payload['file'], [], ['reply_to' => self::cursor($request, 'reply_to')]
         );
+    }
+
+    public static function staff_note(\WP_REST_Request $request): array|\WP_Error
+    {
+        $id = (int) $request['id'];
+        if (!Store::conversation('id', $id)) {
+            return self::missing();
+        }
+        $payload = self::payload($request);
+        if (is_wp_error($payload)) {
+            return $payload;
+        }
+        if ($payload['file']) {
+            return new \WP_Error('kith_note_file', __('Internal notes support text only.', 'kith-live-chat'), ['status' => 400]);
+        }
+        $author = wp_html_excerpt(wp_get_current_user()->display_name, 100);
+        $saved = Store::save_note($id, 'note:' . $payload['key'], $author, $payload['body']);
+        return is_wp_error($saved) ? $saved : ['ok' => true];
+    }
+
+    public static function staff_notes(\WP_REST_Request $request): array|\WP_Error
+    {
+        $id = (int) $request['id'];
+        return Store::conversation('id', $id) ? Store::notes($id, 0, self::cursor($request, 'before')) : self::missing();
     }
 
     public static function staff_status(\WP_REST_Request $request): array|\WP_Error

@@ -21,7 +21,7 @@ final class Outbox
     {
         global $wpdb;
         $telegram = Telegram::settings();
-        if (!$telegram && !EmailNotifications::recipients()) {
+        if (!$telegram && !EmailNotifications::recipients() && !VisitorEmail::enabled()) {
             return;
         }
 
@@ -37,10 +37,10 @@ final class Outbox
                 $job = $wpdb->get_row($wpdb->prepare(
                     "SELECT o.* FROM $table o
                      WHERE o.state = 'pending' AND o.available <= %s
-                     AND (o.kind = 'email' OR (
+                     AND (o.kind IN ('email','reply_email') OR (
                         %d = 1 AND NOT EXISTS (
                             SELECT 1 FROM $table old WHERE old.conversation_id = o.conversation_id
-                            AND old.kind NOT IN ('email','icon_waiting','icon_replied','icon_closed')
+                            AND old.kind NOT IN ('email','reply_email','icon_waiting','icon_replied','icon_closed')
                             AND old.state = 'pending' AND old.id < o.id
                         )
                      ))
@@ -52,9 +52,11 @@ final class Outbox
                     return;
                 }
 
-                $result = $job['kind'] === 'email'
-                    ? EmailNotifications::send($job, (bool) $telegram)
-                    : Telegram::deliver($job, $telegram);
+                $result = match ($job['kind']) {
+                    'email' => EmailNotifications::send($job, (bool) $telegram),
+                    'reply_email' => VisitorEmail::send($job),
+                    default => Telegram::deliver($job, $telegram),
+                };
                 $attempts = (int) $job['attempts'] + 1;
                 if (is_wp_error($result)) {
                     $data = $result->get_error_data() ?: [];

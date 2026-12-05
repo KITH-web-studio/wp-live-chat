@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 final class Store
 {
     public const MAX_FILE = 5 * 1024 * 1024;
+    public const SCHEMA_VERSION = '2';
     private const CONTACT_EVENT = 'system:contact';
 
     public static function table(string $name): string
@@ -33,6 +34,10 @@ final class Store
                 contacts_done tinyint(1) unsigned NOT NULL DEFAULT 1,
                 visitor_name varchar(80) NOT NULL DEFAULT '',
                 visitor_email varchar(254) NOT NULL DEFAULT '',
+                visitor_user bigint(20) unsigned NOT NULL DEFAULT 0,
+                visitor_locale varchar(20) NOT NULL DEFAULT '',
+                feedback_round bigint(20) unsigned NOT NULL DEFAULT 0,
+                feedback varchar(8) NOT NULL DEFAULT '',
                 tg_group varchar(24) DEFAULT NULL,
                 tg_thread bigint(20) unsigned DEFAULT NULL,
                 tg_status_message bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -44,6 +49,7 @@ final class Store
                 PRIMARY KEY  (id),
                 UNIQUE KEY guest_token (token_hash),
                 UNIQUE KEY telegram_topic (tg_group,tg_thread),
+                KEY visitor_history (visitor_user,id),
                 KEY last_message (last_message)
             ) ENGINE=InnoDB $charset;",
             "CREATE TABLE $messages (
@@ -54,12 +60,17 @@ final class Store
                 author varchar(100) NOT NULL DEFAULT '',
                 body text NOT NULL,
                 file_name varchar(255) NOT NULL DEFAULT '',
+                reply_to bigint(20) unsigned NOT NULL DEFAULT 0,
+                telegram_group varchar(24) NOT NULL DEFAULT '',
+                telegram_message bigint(20) unsigned NOT NULL DEFAULT 0,
                 page_url varchar(1024) NOT NULL DEFAULT '',
                 page_title varchar(160) NOT NULL DEFAULT '',
                 created datetime NOT NULL,
                 PRIMARY KEY  (id),
                 UNIQUE KEY request_key (conversation_id,request_key),
                 KEY timeline (conversation_id,id),
+                KEY telegram_message (conversation_id,telegram_group,telegram_message),
+                KEY report_period (source,created,conversation_id),
                 KEY unread (conversation_id,source,id)
             ) ENGINE=InnoDB $charset;",
             "CREATE TABLE $files (
@@ -88,7 +99,7 @@ final class Store
         if ($role) {
             $role->add_cap(INBOX_CAPABILITY);
         }
-        update_option('kith_chat_schema', VERSION, false);
+        update_option('kith_chat_schema', self::SCHEMA_VERSION, false);
         if (!wp_next_scheduled(Outbox::CRON)) {
             wp_schedule_event(time() + 60, 'kith_chat_minute', Outbox::CRON);
         }
@@ -122,6 +133,80 @@ final class Store
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE id = %d", $id), ARRAY_A);
     }
 
+    public static function save_note(int $id, string $key, string $author, string $body): bool|\WP_Error
+    {
+        global $wpdb;
+        $table = self::table('messages');
+        $conversations = self::table('conversations');
+        $saved = $wpdb->query($wpdb->prepare(
+            "INSERT INTO $table (conversation_id,source,request_key,author,body,created)
+             SELECT id,'note',%s,%s,%s,%s FROM $conversations WHERE id = %d
+             ON DUPLICATE KEY UPDATE $table.id = $table.id",
+            $key, $author, $body, gmdate('Y-m-d H:i:s'), $id
+        ));
+        return $saved === false ? self::database_error() : true;
+    }
+
+    public static function notes(int $id, int $after = 0, int $before = 0): array
+    {
+        global $wpdb;
+        $table = self::table('messages');
+        $direction = $after ? 'ASC' : 'DESC';
+        $boundary = $before ? $wpdb->prepare('AND id < %d', $before) : $wpdb->prepare('AND id > %d', $after);
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id,author,body,created FROM $table WHERE conversation_id = %d AND source = 'note' $boundary ORDER BY id $direction LIMIT 21",
+            $id
+        ), ARRAY_A) ?: [];
+        $more = count($rows) > 20;
+        $items = array_slice($rows, 0, 20);
+        foreach ($items as &$item) {
+            $item['id'] = (int) $item['id'];
+            $item['created'] = str_replace(' ', 'T', $item['created']) . 'Z';
+        }
+        return ['items' => $after ? array_reverse($items) : $items, 'has_older' => !$after && $more, 'more' => $after > 0 && $more];
+    }
+
+    public static function save_feedback(array $conversation, int $round, string $rating): string|\WP_Error
+    {
+        global $wpdb;
+        $table = self::table('conversations');
+        $id = (int) $conversation['id'];
+        if ($wpdb->update($table, ['feedback' => $rating], ['id' => $id, 'status' => 'closed', 'feedback_round' => $round, 'feedback' => '']) === false) {
+            return self::database_error();
+        }
+        $current = self::conversation('id', $id);
+        if (!$current || $current['status'] !== 'closed' || (int) $current['feedback_round'] !== $round) {
+            return new \WP_Error('kith_feedback_expired', __('This conversation is open again.', 'kith-live-chat'), ['status' => 409]);
+        }
+        return $current['feedback'];
+    }
+
+    public static function account_history(array $conversation): array
+    {
+        if (empty($conversation['visitor_user'])) {
+            return [];
+        }
+        global $wpdb;
+        $table = self::table('conversations');
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT id,status,updated FROM $table WHERE visitor_user = %d AND id <> %d ORDER BY id DESC LIMIT 8",
+            $conversation['visitor_user'], $conversation['id']
+        ), ARRAY_A) ?: [];
+    }
+
+    public static function telegram_quote(int $id, string $group, int $message): int
+    {
+        if (!$message) {
+            return 0;
+        }
+        global $wpdb;
+        $table = self::table('messages');
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM $table WHERE conversation_id = %d AND telegram_group = %s AND telegram_message = %d",
+            $id, $group, $message
+        )) ?: (int) self::seen_request($id, 'tg:' . $group . ':' . $message);
+    }
+
     public static function seen_request(int $id, string $key): ?int
     {
         global $wpdb;
@@ -141,7 +226,8 @@ final class Store
         string $author,
         string $body,
         ?array $file = null,
-        array $page = []
+        array $page = [],
+        array $context = []
     ): array|\WP_Error {
         global $wpdb;
         $conversations = self::table('conversations');
@@ -184,9 +270,20 @@ final class Store
                 return new \WP_Error('kith_closed', __('Reopen this conversation to reply.', 'kith-live-chat'), ['status' => 409]);
             }
 
+            $reply_to = (int) ($context['reply_to'] ?? 0);
+            if ($reply_to) {
+                $quoted = self::message($reply_to);
+                if (!$quoted || (int) $quoted['conversation_id'] !== $id || !in_array($quoted['source'], ['visitor', 'operator', 'telegram'], true)) {
+                    $wpdb->query('ROLLBACK');
+                    return new \WP_Error('kith_invalid_quote', __('The quoted message is unavailable.', 'kith-live-chat'), ['status' => 400]);
+                }
+            }
+
             self::write($wpdb->insert(self::table('messages'), [
                 'conversation_id' => $id, 'source' => $source, 'request_key' => $key,
                 'author' => $author, 'body' => $body, 'file_name' => $file['name'] ?? '',
+                'reply_to' => $reply_to, 'telegram_group' => $context['telegram_group'] ?? '',
+                'telegram_message' => $context['telegram_message'] ?? 0,
                 'page_url' => $page['url'] ?? '', 'page_title' => $page['title'] ?? '', 'created' => $now,
             ]));
             $message = (int) $wpdb->insert_id;
@@ -199,6 +296,12 @@ final class Store
             $changes = ['last_message' => $message, 'updated' => $now];
             if ($source === 'visitor') {
                 $changes['last_visitor'] = $message;
+                if (!$row['visitor_user'] && !empty($context['visitor_user'])) {
+                    $changes['visitor_user'] = (int) $context['visitor_user'];
+                }
+                if (!empty($context['visitor_locale'])) {
+                    $changes['visitor_locale'] = $context['visitor_locale'];
+                }
             }
 
             $group = Telegram::destination();
@@ -214,6 +317,10 @@ final class Store
                 self::enqueue($id, $message, $group, 'message', $now);
             }
             $icon_queued = $group && self::queue_topic_icon($row, $group, $source === 'visitor' ? 'icon_waiting' : 'icon_replied', $now);
+            $reply_email = in_array($source, ['operator', 'telegram'], true) && VisitorEmail::enabled() && is_email($row['visitor_email']);
+            if ($reply_email) {
+                self::enqueue($id, $message, $row['visitor_email'], 'reply_email', gmdate('Y-m-d H:i:s', time() + VisitorEmail::DELAY));
+            }
             foreach ($recipients as $recipient) {
                 self::enqueue($id, $message, $recipient, 'email', $now);
             }
@@ -225,7 +332,7 @@ final class Store
             return self::database_error();
         }
 
-        if ($mirror || $icon_queued || $recipients) {
+        if ($mirror || $icon_queued || $recipients || $reply_email) {
             Outbox::wake();
         }
         return ['conversation' => $id, 'message' => $message];
@@ -309,6 +416,10 @@ final class Store
             if ($changed || $telegram_message) {
                 $now = gmdate('Y-m-d H:i:s');
                 $changes = ['status' => $status, 'updated' => $now];
+                if ($changed && $status === 'closed') {
+                    $changes['feedback_round'] = (int) $row['feedback_round'] + 1;
+                    $changes['feedback'] = '';
+                }
                 if ($telegram_message) {
                     $changes['tg_status_message'] = $telegram_message;
                 }
@@ -407,10 +518,12 @@ final class Store
 
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT m.id,m.source,m.author,m.body,m.file_name,m.created,f.mime AS file_mime,
+                    q.id AS quote_id,q.source AS quote_source,q.author AS quote_author,LEFT(q.body,170) AS quote_body,q.file_name AS quote_file,
                     c.visitor_name AS contact_name,c.visitor_email AS contact_email
              FROM $table m LEFT JOIN $files f ON f.message_id = m.id
              LEFT JOIN $conversations c ON c.id = m.conversation_id AND m.source = 'contact'
-             WHERE m.conversation_id = %d $cursor ORDER BY m.id $direction LIMIT %d",
+             LEFT JOIN $table q ON q.id = m.reply_to AND q.conversation_id = m.conversation_id AND q.source IN ('visitor','operator','telegram')
+             WHERE m.conversation_id = %d AND m.source <> 'note' $cursor ORDER BY m.id $direction LIMIT %d",
             $id,
             $limit + 1
         ), ARRAY_A) ?: [];
@@ -429,12 +542,21 @@ final class Store
                 $row['source'] = 'operator';
                 $row['author'] = '';
             }
-            unset($row['contact_name'], $row['contact_email']);
+            if ($row['quote_id']) {
+                $row['quote'] = [
+                    'id' => (int) $row['quote_id'],
+                    'source' => $row['quote_source'] === 'visitor' ? 'visitor' : 'operator',
+                    'author' => $staff ? $row['quote_author'] : '',
+                    'body' => $row['quote_body'] ?: $row['quote_file'],
+                ];
+            }
+            unset($row['contact_name'], $row['contact_email'], $row['quote_id'], $row['quote_source'], $row['quote_author'], $row['quote_body'], $row['quote_file']);
         }
 
         $timeline = [
             'conversation' => $id, 'status' => $conversation['status'], 'messages' => $rows, 'more' => $more,
             'has_older' => !$after && $more,
+            'feedback' => $conversation['feedback'], 'feedback_round' => (int) $conversation['feedback_round'],
         ];
         if (!$after && !$before && ($contact['name'] !== '' || $contact['email'] !== '')
             && !self::seen_request($id, self::CONTACT_EVENT)) {
@@ -477,7 +599,7 @@ final class Store
         global $wpdb;
         $table = self::table('outbox');
         $state = $wpdb->get_var($wpdb->prepare(
-            "SELECT state FROM $table WHERE conversation_id = %d AND kind NOT IN ('email','icon_waiting','icon_replied','icon_closed')
+            "SELECT state FROM $table WHERE conversation_id = %d AND kind NOT IN ('email','reply_email','icon_waiting','icon_replied','icon_closed')
              AND state IN ('pending','failed')
              ORDER BY id DESC LIMIT 1",
             $id
@@ -508,7 +630,7 @@ final class Store
         if ($term !== '') {
             $like = '%' . $wpdb->esc_like($term) . '%';
             $fields = 'COALESCE(hit.source,m.source) AS source,COALESCE(hit.body,m.body) AS body,
-                       COALESCE(hit.file_name,m.file_name) AS file_name,hit.id AS match_id';
+                       COALESCE(hit.file_name,m.file_name) AS file_name,CASE WHEN hit.source <> \'note\' THEN hit.id END AS match_id';
             $join = "LEFT JOIN $messages hit ON hit.id = (
                 SELECT found.id FROM $messages found WHERE found.conversation_id = c.id
                 AND (found.body LIKE %s OR found.file_name LIKE %s) ORDER BY found.id DESC LIMIT 1
@@ -555,7 +677,7 @@ final class Store
         }
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT id,source,author,body,file_name,created FROM $table
-             WHERE conversation_id = %d AND (body LIKE %s OR file_name LIKE %s) $cursor
+             WHERE conversation_id = %d AND source <> 'note' AND (body LIKE %s OR file_name LIKE %s) $cursor
              ORDER BY id DESC LIMIT 21",
             $args
         ), ARRAY_A) ?: [];

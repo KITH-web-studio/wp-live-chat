@@ -19,7 +19,12 @@ window.KithChat.mountWidget = (widget) => {
     const contactFields = Array.from(contactForm.querySelectorAll('[data-contact-field]'));
     const error = form.querySelector('.kith-notice');
     const state = widget.querySelector('[data-chat-state]');
+    const offline = widget.querySelector('[data-chat-offline]');
+    const hours = window.KithChatConfig.hours;
+    const feedback = widget.querySelector('[data-chat-feedback]');
+    const feedbackButtons = [...feedback.querySelectorAll('[data-feedback-rating]')];
     const storageKey = window.KithChatConfig.sessionKey;
+    const emailTokenPattern = /^[1-9][0-9]{0,18}\.[0-9]{1,10}\.[a-f0-9]{64}$/;
 
     let session = storedSession();
     let first = 0;
@@ -31,6 +36,17 @@ window.KithChat.mountWidget = (widget) => {
     let contact = null;
     let savingContact = false;
     let sending = false;
+    let feedbackRound = null;
+    let submittingFeedback = false;
+    let hoursTimer;
+    const emailToken = new URLSearchParams(window.location.hash.slice(1)).get('kith-chat');
+    let previousSession = null;
+
+    if (emailTokenPattern.test(emailToken || '')) {
+        previousSession = session;
+        session = { token: emailToken, active: true };
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
 
     const attachments = {
         preview: (id, signal) => chat.request('/visitor/files/' + id, { token: session.token, signal }),
@@ -93,7 +109,7 @@ window.KithChat.mountWidget = (widget) => {
     function storedSession() {
         try {
             const saved = JSON.parse(localStorage.getItem(storageKey));
-            if (saved && /^[a-f0-9]{64}$/.test(saved.token)) return saved;
+            if (saved && (/^[a-f0-9]{64}$/.test(saved.token) || emailTokenPattern.test(saved.token))) return saved;
         } catch {
             // A browser can block access to local storage.
         }
@@ -113,6 +129,49 @@ window.KithChat.mountWidget = (widget) => {
         badge.textContent = count > 99 ? '99+' : String(count);
         badge.setAttribute('aria-label', chat.strings.newMessages + ' ' + count);
     }
+
+    function updateHours() {
+        if (!hours) return;
+        const offset = /^([+-])(\d{2}):(\d{2})$/.exec(hours.timezone);
+        const date = offset ? new Date(Date.now() + (offset[1] === '-' ? -1 : 1) * (Number(offset[2]) * 60 + Number(offset[3])) * 60000) : new Date();
+        const formatter = new Intl.DateTimeFormat('en-GB', {
+            timeZone: offset ? 'UTC' : hours.timezone, weekday: 'short', hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+        });
+        const values = Object.fromEntries(formatter.formatToParts(date).map(part => [part.type, part.value]));
+        const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(values.weekday) + 1;
+        const time = values.hour + ':' + values.minute;
+        const worksToday = hours.days.includes(day);
+        const worksYesterday = hours.days.includes(day === 1 ? 7 : day - 1);
+        offline.hidden = hours.start < hours.end
+            ? worksToday && time >= hours.start && time < hours.end
+            : (worksToday && time >= hours.start) || (worksYesterday && time < hours.end);
+    }
+
+    function showFeedback(round, rating = '') {
+        feedbackRound = round;
+        feedback.hidden = round === null;
+        feedback.querySelector('[data-feedback-question]').hidden = Boolean(rating);
+        feedback.querySelector('[data-feedback-done]').hidden = !rating;
+        feedbackButtons.forEach(button => { button.hidden = Boolean(rating); });
+    }
+
+    feedbackButtons.forEach(button => button.addEventListener('click', async () => {
+        if (feedbackRound === null || submittingFeedback) return;
+        const round = feedbackRound;
+        const token = session.token;
+        submittingFeedback = true;
+        feedbackButtons.forEach(option => { option.disabled = true; });
+        try {
+            const result = await chat.request('/visitor/feedback', { token, body: { round, rating: button.dataset.feedbackRating } });
+            if (feedbackRound === round && session.token === token) showFeedback(round, result.feedback);
+        } catch (failure) {
+            chat.notice(error, failure.message || chat.strings.network);
+            polling.refresh();
+        } finally {
+            submittingFeedback = false;
+            feedbackButtons.forEach(option => { option.disabled = false; });
+        }
+    }));
 
     function showHistoryStart(hasOlder) {
         older.hidden = !hasOlder;
@@ -185,8 +244,9 @@ window.KithChat.mountWidget = (widget) => {
             const after = last;
             const data = await chat.request('/visitor', { token, query: { after }, signal });
             if (signal.aborted) return;
-            if (!session.active) {
+            if (!session.active || previousSession) {
                 session.active = true;
+                previousSession = null;
                 saveSession();
             }
             if (data.messages.length) lastActivity = Date.now();
@@ -196,6 +256,7 @@ window.KithChat.mountWidget = (widget) => {
                 log.scrollTop = log.scrollHeight;
             }
             if (!savingContact) showContact(data.contact);
+            showFeedback(data.status === 'closed' ? data.feedback_round : null, data.feedback);
             chat.notice(state, data.status === 'closed' ? chat.strings.closedHint : '');
             more = after && data.more;
         } while (more);
@@ -210,14 +271,18 @@ window.KithChat.mountWidget = (widget) => {
     }, (failure) => {
         if (failure.status === 404) {
             if (session.active) {
-                session = { token: '', active: false };
+                if (emailTokenPattern.test(session.token)) chat.notice(error, chat.strings.chatLinkExpired);
+                session = previousSession || { token: '', active: false };
+                previousSession = null;
                 saveSession();
                 first = last = read = 0;
                 firstDay = lastDay = '';
                 log.querySelectorAll(':scope > [data-message], :scope > .kith-day').forEach((node) => node.remove());
                 showHistoryStart(false);
                 showContact(null);
+                showFeedback(null);
                 updateBadge(0);
+                if (session.active) queueMicrotask(() => polling.refresh());
             } else {
                 polling.stop();
             }
@@ -231,9 +296,14 @@ window.KithChat.mountWidget = (widget) => {
         launch.hidden = open;
         launch.setAttribute('aria-expanded', String(open));
         if (open) {
+            if (hours) {
+                updateHours();
+                hoursTimer = setInterval(updateHours, 60000);
+            }
             lastActivity = Date.now();
             (focusInput ? form.querySelector('textarea') : panel).focus({ preventScroll: true });
         } else {
+            clearInterval(hoursTimer);
             launch.focus({ preventScroll: true });
         }
         polling.refresh();
@@ -325,6 +395,7 @@ window.KithChat.mountWidget = (widget) => {
         page.hash = '';
         body.set('page_url', page.href);
         body.set('page_title', document.title);
+        body.set('visitor_locale', window.KithChatConfig.locale);
         const { node, time, spinner } = showOutgoing(body);
         sending = true;
         polling.stop();
@@ -354,5 +425,6 @@ window.KithChat.mountWidget = (widget) => {
             polling.refresh();
         }
     }, { clearOnSend: true });
-    if (session.active) polling.refresh();
+    if (emailTokenPattern.test(emailToken || '')) queueMicrotask(() => setOpen(true));
+    else if (session.active) polling.refresh();
 };

@@ -336,6 +336,31 @@
 .kith-orders ul { margin: .35rem 0 0; max-block-size: 7.5rem; overflow: auto; }
 .kith-orders li { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0; }
 
+.kith-notes { display: grid; gap: .65rem; min-inline-size: 0; }
+.kith-context-fields > :not([hidden]) ~ .kith-notes { border-block-start: 1px solid var(--kith-line); padding-block-start: .8rem; }
+.kith-notes h3 { margin: 0; color: var(--kith-ink); font-size: 14px; }
+.kith-notes form { display: grid; justify-items: start; gap: .4rem; }
+.kith-notes textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: .45rem .55rem;
+    border: 1px solid var(--kith-line);
+    border-radius: 7px;
+    background: var(--kith-surface);
+    color: var(--kith-ink);
+    resize: vertical;
+}
+.kith-notes textarea:focus { border-color: var(--kith-focus); box-shadow: inset 0 0 0 1px var(--kith-focus); }
+.kith-notes .kith-notice { margin: 0; }
+.kith-notes ul { display: grid; gap: .45rem; margin: 0; }
+.kith-notes ul:empty { display: none; }
+.kith-notes li { margin: 0; padding: .55rem .65rem; border-radius: 8px; background: var(--kith-canvas); overflow-wrap: anywhere; }
+.kith-note-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .4rem; font-size: 11px; }
+.kith-note-header time { color: var(--kith-muted); }
+.kith-notes li p { margin: .2rem 0 0; white-space: pre-wrap; }
+.kith-notes > button { justify-self: start; }
+
 .kith-inbox .kith-log {
     border-block-start: 1px solid var(--kith-line);
     padding: 1.125rem;
@@ -363,9 +388,17 @@
 }
 
 .kith-message-list .kith-message-own { border-color: #c9deee; border-radius: 12px 4px 12px 12px; }
-.kith-inbox .kith-compose { padding-block: .55rem; }
+.kith-inbox .kith-compose { --kith-compose-control: 38px; padding-block: .55rem; }
+.kith-inbox .kith-quote-action {
+    border: 0;
+    padding: 0 .15rem;
+    background: transparent;
+    color: var(--kith-muted);
+    cursor: pointer;
+    line-height: 1;
+}
+.kith-thread-body[data-closed="true"] .kith-quote-action { display: none; }
 .kith-compose-box {
-    --kith-compose-control: 38px;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: end;
@@ -375,6 +408,36 @@
     border-radius: 12px;
     background: var(--kith-surface);
 }
+.kith-quote-draft {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-inline-size: 0;
+    padding-inline: .55rem .3125rem;
+    border-inline-start: 2px solid var(--kith-accent);
+    border-radius: 5px 8px 8px 5px;
+    background: var(--kith-own-surface);
+    color: var(--kith-muted);
+    font-size: 13px;
+    line-height: 1.3;
+}
+.kith-quote-draft :is(strong, span) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kith-quote-draft strong { max-inline-size: min(35%, 10rem); color: var(--kith-accent); font-weight: 600; }
+.kith-quote-draft span { flex: 1; }
+.kith-inbox .kith-quote-clear {
+    display: grid;
+    flex: 0 0 var(--kith-compose-control);
+    place-items: center;
+    min-block-size: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--kith-muted);
+}
+.kith-quote-clear svg { inline-size: 15px; block-size: 15px; }
+.kith-inbox .kith-quote-clear:hover { background: var(--kith-line); color: var(--kith-ink); }
+.kith-inbox .kith-quote-clear:focus-visible { outline-offset: -2px; }
 .kith-compose-box:has(textarea:focus) { outline: 2px solid var(--kith-focus); outline-offset: -2px; }
 .kith-inbox .kith-compose-box textarea {
     min-inline-size: 0;
@@ -402,7 +465,8 @@
 .kith-inbox .kith-primary:hover:not(:disabled) { background: #135e96; }
 
 @media (pointer: coarse) {
-    .kith-compose-box { --kith-compose-control: 44px; }
+    .kith-inbox .kith-compose { --kith-compose-control: 44px; }
+    .kith-inbox .kith-quote-clear { min-block-size: 36px; }
 }
 
 @container (max-width: 52rem) {
@@ -419,7 +483,7 @@
     .kith-thread-context {
         --kith-context-default: closed;
         inline-size: auto;
-        max-block-size: min(11rem, 27dvh);
+        max-block-size: min(14rem, 32dvh);
         padding: .6rem 1.125rem;
         border-radius: 0;
     }

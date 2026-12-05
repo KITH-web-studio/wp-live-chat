@@ -8,7 +8,7 @@ final class Appearance
 {
     public const PAGE = 'kith-live-chat-appearance';
     public const OPTION = 'kith_chat_appearance';
-    public const TEXT_LIMITS = ['title' => 60, 'greeting' => 240, 'placeholder' => 80, 'launcher_label' => 32];
+    public const TEXT_LIMITS = ['title' => 60, 'greeting' => 240, 'placeholder' => 80, 'launcher_label' => 32, 'offline_text' => 160];
     private const TEXT_OPTION_PREFIX = 'kith_chat_texts_';
     private const ICON_LIMIT = 256 * 1024;
 
@@ -19,6 +19,7 @@ final class Appearance
             'greeting' => __('Hi! How can we help?', 'kith-live-chat'),
             'placeholder' => __('Write a message…', 'kith-live-chat'),
             'launcher_label' => __('Chat with us', 'kith-live-chat'),
+            'offline_text' => __('We are outside working hours. Leave a message and we will reply when we return.', 'kith-live-chat'),
             'accent' => '#233d53',
             'launcher_color' => '',
             'theme' => 'light',

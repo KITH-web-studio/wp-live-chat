@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.16\n"
+"Project-Id-Version: Kith Live Chat 0.4.17\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -750,3 +750,144 @@ msgstr "Ascunde mesajul de bun venit"
 #: includes/screens.php:25
 msgid "Sending message"
 msgstr "Mesajul se trimite"
+
+#: includes/appearance-screen.php:86
+msgid "Message outside working hours"
+msgstr "Mesaj în afara programului"
+
+#: includes/appearance.php:22
+msgid "We are outside working hours. Leave a message and we will reply when we return."
+msgstr "Suntem în afara programului. Lăsați un mesaj și vă vom răspunde când revenim."
+
+#: includes/business-hours.php:24
+msgid "Choose working days and different opening and closing times."
+msgstr "Alegeți zilele lucrătoare și ore diferite pentru deschidere și închidere."
+
+#: includes/business-hours.php:41
+msgid "Support hours"
+msgstr "Programul de asistență"
+
+#: includes/business-hours.php:43
+msgid "Show an offline message outside working hours"
+msgstr "Afișează un mesaj în afara programului"
+
+#: includes/business-hours.php:45
+msgid "Working days"
+msgstr "Zile lucrătoare"
+
+#: includes/business-hours.php:52 includes/reports.php:27
+msgid "From"
+msgstr "De la"
+
+#: includes/business-hours.php:53 includes/reports.php:28
+msgid "To"
+msgstr "Până la"
+
+#: includes/reports.php:24 includes/screens.php:287
+msgid "Chat report"
+msgstr "Raport de chat"
+
+#: includes/reports.php:32
+msgid "Choose a date range of up to 366 days."
+msgstr "Alegeți un interval de cel mult 366 de zile."
+
+#: includes/reports.php:69
+msgid "New conversations"
+msgstr "Conversații noi"
+
+#: includes/reports.php:70
+msgid "Conversations with a reply"
+msgstr "Conversații cu răspuns"
+
+#: includes/reports.php:71
+msgid "Average first reply time (minutes)"
+msgstr "Timpul mediu până la primul răspuns (minute)"
+
+#: includes/reports.php:75
+msgid "Linked orders paid in this period"
+msgstr "Comenzi asociate plătite în această perioadă"
+
+#: includes/rest.php:132
+msgid "Choose a feedback option."
+msgstr "Alegeți o opțiune de feedback."
+
+#: includes/rest.php:262
+msgid "Internal notes support text only."
+msgstr "Notele interne acceptă doar text."
+
+#: includes/screens.php:51
+msgid "Reply to message"
+msgstr "Răspunde la mesaj"
+
+#: includes/screens.php:52 includes/screens.php:419
+msgid "Internal note"
+msgstr "Notă internă"
+
+#: includes/screens.php:53
+msgid "Write a note for your team…"
+msgstr "Scrieți o notă pentru echipă…"
+
+#: includes/screens.php:54
+msgid "The visitor said the issue was resolved."
+msgstr "Vizitatorul a confirmat că problema a fost rezolvată."
+
+#: includes/screens.php:55
+msgid "The visitor said the issue was not resolved."
+msgstr "Vizitatorul a spus că problema nu a fost rezolvată."
+
+#: includes/screens.php:56
+msgid "This chat link has expired."
+msgstr "Linkul către conversație a expirat."
+
+#: includes/screens.php:189
+msgid "Did we resolve your issue?"
+msgstr "Am rezolvat problema?"
+
+#: includes/screens.php:192
+msgid "Thanks for the feedback."
+msgstr "Mulțumim pentru feedback."
+
+#: includes/screens.php:287
+msgid "Reports"
+msgstr "Rapoarte"
+
+#: includes/screens.php:365
+msgid "Previous conversations"
+msgstr "Conversații anterioare"
+
+#: includes/screens.php:421
+msgid "Remove quote"
+msgstr "Elimină citatul"
+
+#: includes/screens.php:480
+msgid "Email visitors about unread replies"
+msgstr "Anunță vizitatorii prin e-mail despre răspunsurile necitite"
+
+#: includes/store.php:160
+msgid "This conversation is open again."
+msgstr "Conversația este deschisă din nou."
+
+#: includes/store.php:259
+msgid "The quoted message is unavailable."
+msgstr "Mesajul citat nu este disponibil."
+
+#, php-format
+#: includes/visitor-email.php:65
+msgid "[%s] You have a new chat reply"
+msgstr "[%s] Aveți un răspuns nou în chat"
+
+#: includes/visitor-email.php:66
+msgid "Support replied to your message. Open the conversation to read the reply:"
+msgstr "Echipa de asistență a răspuns la mesajul dvs. Deschideți conversația pentru a citi răspunsul:"
+
+#: includes/screens.php:441
+msgid "Internal notes"
+msgstr "Note interne"
+
+#: includes/screens.php:446
+msgid "Add note"
+msgstr "Adaugă o notă"
+
+#: includes/screens.php:449
+msgid "Load earlier notes"
+msgstr "Încarcă notele mai vechi"

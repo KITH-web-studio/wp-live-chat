@@ -17,6 +17,8 @@
     const orders = inbox.querySelector('[data-orders]');
     const orderList = orders.querySelector('ul');
     const purchase = orders.querySelector('[data-order-purchase]');
+    const accountHistory = inbox.querySelector('[data-account-history]');
+    const visitorFeedback = inbox.querySelector('[data-visitor-feedback]');
     const toggle = inbox.querySelector('[data-status]');
     const telegram = inbox.querySelector('[data-telegram]');
     const delivery = inbox.querySelector('[data-delivery]');
@@ -29,6 +31,16 @@
     const history = log.querySelector('.kith-message-list:not([data-history-window])');
     const archive = log.querySelector('[data-history-window]');
     const form = inbox.querySelector('.kith-compose');
+    const composeInput = form.querySelector('textarea');
+    const quoteDraft = form.querySelector('[data-quote-draft]');
+    const quoteAuthor = quoteDraft.querySelector('[data-quote-author]');
+    const quoteExcerpt = quoteDraft.querySelector('[data-quote-excerpt]');
+    const noteForm = context.querySelector('[data-note-form]');
+    const noteInput = noteForm.querySelector('textarea');
+    const noteButton = noteForm.querySelector('button[type=submit]');
+    const noteError = noteForm.querySelector('.kith-notice');
+    const notesList = context.querySelector('[data-note-list]');
+    const earlierNotes = context.querySelector('[data-note-older]');
     const listSearch = inbox.querySelector('[data-list-search]');
     const listQuery = listSearch.querySelector('input');
     const listSearchStatus = inbox.querySelector('[data-list-search-status]');
@@ -45,6 +57,7 @@
     let changingStatus = false;
     let listSignature = '';
     let orderSignature = '';
+    let historySignature = '';
     let nextOrderCheck = 0;
     let searchTerm = '';
     let searchTimer;
@@ -53,6 +66,12 @@
     let liveHasOlder = false;
     let archiveVersion = 0;
     let highlighted;
+    let quoting = 0;
+    let firstNote = 0;
+    let lastNote = 0;
+    let noteKey = '';
+    let savingNote = false;
+    let openContext = false;
     const attachments = {
         preview: (id, signal) => chat.request('/inbox/files/' + id, { signal }),
         download: (id, button) => chat.download('/inbox/files/' + id, {}, button, error),
@@ -82,6 +101,7 @@
             button.type = 'button';
             button.dataset.chatId = item.id;
             if (item.match_id) button.dataset.matchId = item.match_id;
+            if (item.source === 'note') button.dataset.noteMatch = '';
             if (selected === Number(item.id)) button.setAttribute('aria-current', 'true');
             const avatar = document.createElement('span');
             avatar.className = 'kith-conversation-avatar';
@@ -163,7 +183,30 @@
     }
 
     function makeMessage(message) {
-        return chat.makeMessage(message, message.source !== 'visitor' && !message.contact, attachments);
+        const node = chat.makeMessage(message, message.source !== 'visitor' && !message.contact, attachments);
+        if (['visitor', 'operator', 'telegram'].includes(message.source)) {
+            const button = document.createElement('button');
+            button.className = 'kith-quote-action';
+            button.type = 'button';
+            button.textContent = '↩';
+            button.setAttribute('aria-label', chat.strings.replyToMessage);
+            button.title = chat.strings.replyToMessage;
+            button.addEventListener('click', () => {
+                if (closed || composer.isBusy()) return;
+                quoting = message.id;
+                quoteAuthor.textContent = message.author || (message.source === 'visitor' ? chat.strings.guest : chat.strings.operator);
+                quoteExcerpt.textContent = (message.body || message.file_name || '').replace(/\s+/g, ' ').trim();
+                quoteDraft.hidden = false;
+                composeInput.focus({ preventScroll: true });
+            });
+            node.querySelector('.kith-byline').append(button);
+        }
+        return node;
+    }
+
+    function clearQuote() {
+        quoting = 0;
+        quoteDraft.hidden = true;
     }
 
     function renderMessages(messages, prepend = false) {
@@ -257,7 +300,10 @@
     }
 
     function showConversation(data, after) {
+        const initial = thread.hidden;
         closed = data.status === 'closed';
+        form.hidden = closed;
+        thread.dataset.closed = String(closed);
         title.textContent = label(data.conversation, data.visitor_name);
         visitorEmailRow.hidden = !data.visitor_email;
         visitorEmail.textContent = data.visitor_email || '';
@@ -286,12 +332,16 @@
         telegram.hidden = !data.telegram;
         if (data.telegram) telegram.href = data.telegram;
         if (data.orders) renderOrders(data.orders);
-        context.hidden = visitorEmailRow.hidden && visitorPage.hidden && orders.hidden;
+        if (data.history) renderAccountHistory(data.history);
+        context.hidden = false;
         chat.notice(delivery, data.delivery === 'failed' ? chat.strings.failed : data.delivery === 'pending' ? chat.strings.pending : '');
+        chat.notice(visitorFeedback, data.feedback === 'yes' ? chat.strings.feedbackYes : data.feedback === 'no' ? chat.strings.feedbackNo : '');
         placeholder.hidden = true;
         thread.hidden = false;
-        if (!after) context.open = getComputedStyle(context).getPropertyValue('--kith-context-default').trim() === 'open';
-        form.hidden = closed;
+        if (initial) {
+            context.open = openContext || getComputedStyle(context).getPropertyValue('--kith-context-default').trim() === 'open';
+            openContext = false;
+        }
         if (!after) {
             liveHasOlder = data.has_older;
             if (archive.hidden) older.hidden = !liveHasOlder;
@@ -310,6 +360,49 @@
             pendingMatch = 0;
             messageSearch.reveal(match, searchTerm);
         }
+    }
+
+    function renderNotes(data, older = false) {
+        if (older || !lastNote) earlierNotes.hidden = !data.has_older;
+        const entries = document.createDocumentFragment();
+        for (const note of data.items) {
+            firstNote = firstNote ? Math.min(firstNote, note.id) : note.id;
+            lastNote = Math.max(lastNote, note.id);
+            const item = document.createElement('li');
+            const header = document.createElement('div');
+            header.className = 'kith-note-header';
+            const name = document.createElement('strong');
+            name.textContent = note.author || chat.strings.operator;
+            const time = document.createElement('time');
+            time.dateTime = note.created;
+            time.textContent = new Date(note.created).toLocaleString(chat.locale, { dateStyle: 'short', timeStyle: 'short' });
+            header.append(name, time);
+            const text = document.createElement('p');
+            text.textContent = note.body;
+            item.append(header, text);
+            entries.append(item);
+        }
+        if (older) notesList.append(entries);
+        else notesList.prepend(entries);
+    }
+
+    function renderAccountHistory(items) {
+        const signature = JSON.stringify(items);
+        if (signature === historySignature) return;
+        historySignature = signature;
+        accountHistory.hidden = items.length === 0;
+        const entries = items.map(item => {
+            const entry = document.createElement('li');
+            const link = document.createElement('a');
+            const url = new URL(window.location.href);
+            url.searchParams.set('conversation', item.id);
+            link.href = url.href;
+            link.textContent = '#' + item.id;
+            const date = new Date(item.updated.replace(' ', 'T') + 'Z');
+            entry.append(link, ' · ' + date.toLocaleDateString(chat.locale));
+            return entry;
+        });
+        accountHistory.querySelector('ul').replaceChildren(...entries);
     }
 
     function renderOrders(items) {
@@ -340,7 +433,7 @@
             const after = last;
             const checkOrders = id && Date.now() >= nextOrderCheck;
             const data = await chat.request('/inbox', {
-                query: { page, selected: id, after, orders: checkOrders ? 1 : 0, thread_only: searchTerm ? 1 : 0 }, signal,
+                query: { page, selected: id, after, notes_after: lastNote, orders: checkOrders ? 1 : 0, thread_only: searchTerm ? 1 : 0 }, signal,
             });
             if (signal.aborted) return;
             chat.notice(error);
@@ -349,7 +442,8 @@
 
             if (checkOrders) nextOrderCheck = Date.now() + 60000;
             showConversation(data.selected, after);
-            more = after && data.selected.more;
+            if (data.selected.notes) renderNotes(data.selected.notes);
+            more = (after && data.selected.more) || data.selected.notes?.more;
         } while (more);
         if (archive.hidden && last > read) {
             const through = last;
@@ -367,11 +461,13 @@
 
     list.addEventListener('click', (event) => {
         const button = event.target.closest('[data-chat-id]');
-        if (!button || composer.isBusy() || changingStatus) return;
+        if (!button || composer.isBusy() || changingStatus || savingNote) return;
         const id = Number(button.dataset.chatId);
         const match = Number(button.dataset.matchId) || 0;
+        const noteMatch = Object.hasOwn(button.dataset, 'noteMatch');
         if (id === selected && !thread.hidden) {
             if (match) messageSearch.reveal(match, searchTerm);
+            if (noteMatch) context.open = true;
             return;
         }
         messageSearch.close();
@@ -383,10 +479,20 @@
         button.setAttribute('aria-current', 'true');
         listSignature = '';
         pendingMatch = match;
+        openContext = noteMatch;
         first = last = read = 0;
+        firstNote = lastNote = 0;
+        noteKey = '';
+        noteInput.value = '';
+        notesList.replaceChildren();
+        earlierNotes.hidden = true;
+        chat.notice(noteError);
         nextOrderCheck = 0;
         orders.open = false;
         renderOrders([]);
+        renderAccountHistory([]);
+        clearQuote();
+        closed = false;
         moveFocus = true;
         title.textContent = '';
         history.replaceChildren();
@@ -456,10 +562,45 @@
     });
 
     const composer = chat.composer(form, async (body) => {
+        if (quoting) body.set('reply_to', String(quoting));
         await chat.request('/inbox/' + selected + '/reply', { body });
+        clearQuote();
         returnToLive(false);
         await polling.refresh();
         log.scrollTop = log.scrollHeight;
+    });
+    noteInput.addEventListener('input', () => { noteKey = ''; });
+    noteForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const body = noteInput.value.trim();
+        if (!body || !selected || savingNote) return;
+        savingNote = noteButton.disabled = noteInput.readOnly = true;
+        chat.notice(noteError);
+        try {
+            await chat.request('/inbox/' + selected + '/note', { body: { body, key: noteKey ||= chat.randomHex(16) } });
+            noteInput.value = noteKey = '';
+            await polling.refresh();
+        } catch (failure) {
+            chat.notice(noteError, failure.message || chat.strings.network);
+        } finally {
+            savingNote = noteButton.disabled = noteInput.readOnly = false;
+        }
+    });
+    earlierNotes.addEventListener('click', async () => {
+        const id = selected;
+        earlierNotes.disabled = true;
+        try {
+            const result = await chat.request('/inbox/' + id + '/notes', { query: { before: firstNote } });
+            if (selected === id) renderNotes(result, true);
+        } catch (failure) {
+            if (selected === id) chat.notice(noteError, failure.message || chat.strings.network);
+        } finally {
+            earlierNotes.disabled = false;
+        }
+    });
+    form.querySelector('[data-clear-quote]').addEventListener('click', () => {
+        clearQuote();
+        composeInput.focus({ preventScroll: true });
     });
     if (!CSS.supports('field-sizing', 'content')) {
         const input = form.querySelector('textarea');

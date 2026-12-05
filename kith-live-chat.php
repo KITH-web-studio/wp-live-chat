@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kith Live Chat
  * Description: Live website chat with a WordPress inbox and Telegram forum topics.
- * Version: 0.4.16
+ * Version: 0.4.17
  * Plugin URI: https://github.com/KITH-web-studio/wp-live-chat
  * Update URI: https://github.com/KITH-web-studio/wp-live-chat
  * Requires at least: 6.5
@@ -15,7 +15,7 @@ namespace Kith\LiveChat;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.4.16';
+const VERSION = '0.4.17';
 const FILE = __FILE__;
 const INBOX_CAPABILITY = 'kith_chat_reply';
 const ROUTE = 'kith-live-chat/v1';
@@ -25,6 +25,9 @@ require_once __DIR__ . '/includes/page-context.php';
 require_once __DIR__ . '/includes/store.php';
 require_once __DIR__ . '/includes/telegram.php';
 require_once __DIR__ . '/includes/email-notifications.php';
+require_once __DIR__ . '/includes/visitor-email.php';
+require_once __DIR__ . '/includes/business-hours.php';
+require_once __DIR__ . '/includes/reports.php';
 require_once __DIR__ . '/includes/outbox.php';
 require_once __DIR__ . '/includes/woocommerce.php';
 require_once __DIR__ . '/includes/rest.php';
@@ -47,7 +50,7 @@ add_action('init', static function (): void {
     load_plugin_textdomain('kith-live-chat', false, dirname(plugin_basename(FILE)) . '/languages');
 }, 0);
 add_action('init', static function (): void {
-    if (get_option('kith_chat_schema') !== VERSION) {
+    if (get_option('kith_chat_schema') !== Store::SCHEMA_VERSION) {
         Store::install();
     }
 });

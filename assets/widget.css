@@ -197,6 +197,16 @@
 
 .kith-outgoing-attachment { overflow-wrap: anywhere; }
 
+.kith-feedback {
+    padding: .45rem .75rem;
+    border-block-start: 1px solid var(--kith-line);
+    color: var(--kith-ink);
+    font-size: 13px;
+}
+
+.kith-feedback p { margin: 0 0 .25rem; }
+.kith-feedback button { margin-inline-end: .25rem; }
+
 @keyframes kith-outgoing-spin { to { transform: rotate(1turn); } }
 
 @media (prefers-reduced-motion: reduce) {
