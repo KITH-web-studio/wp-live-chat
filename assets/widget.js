@@ -30,6 +30,7 @@ window.KithChat.mountWidget = (widget) => {
     let lastDay = '';
     let contact = null;
     let savingContact = false;
+    let sending = false;
 
     const attachments = {
         preview: (id, signal) => chat.request('/visitor/files/' + id, { token: session.token, signal }),
@@ -152,7 +153,11 @@ window.KithChat.mountWidget = (widget) => {
         } else {
             firstDay ||= startDay;
             lastDay = day;
-            log.append(fragment);
+            log.insertBefore(fragment, log.querySelector(':scope > [data-outgoing]'));
+            log.querySelectorAll(':scope > [data-outgoing]').forEach((node) => {
+                const id = Number(node.dataset.outgoing);
+                if (id && id <= last) node.remove();
+            });
         }
         if (hasOlder !== undefined) showHistoryStart(hasOlder);
         if (prepend) log.scrollTop = previousTop + log.scrollHeight - previousHeight;
@@ -199,7 +204,7 @@ window.KithChat.mountWidget = (widget) => {
     }
 
     const polling = chat.poll(sync, () => {
-        if (document.hidden || !session.token) return 0;
+        if (document.hidden || !session.token || sending) return 0;
         if (panel.hidden) return session.active ? 30000 : 0;
         return Date.now() - lastActivity < 120000 ? 5000 : 20000;
     }, (failure) => {
@@ -283,12 +288,30 @@ window.KithChat.mountWidget = (widget) => {
         saveSession();
     }
 
-    chat.composer(form, async (body) => {
-        if (navigator.locks) {
-            await navigator.locks.request(storageKey, ensureSession);
-        } else {
-            ensureSession();
+    function showOutgoing(body) {
+        const created = new Date().toISOString();
+        const node = chat.makeMessage({ source: 'visitor', body: body.get('body'), created }, true, attachments, true);
+        const attachment = body.get('attachment');
+        if (attachment) {
+            const name = document.createElement('span');
+            name.className = 'kith-outgoing-attachment';
+            name.textContent = attachment.name;
+            node.querySelector('.kith-bubble').append(name);
         }
+        const time = node.querySelector('.kith-time');
+        time.hidden = true;
+        const spinner = document.createElement('span');
+        spinner.className = 'kith-outgoing-spinner';
+        spinner.setAttribute('role', 'img');
+        spinner.setAttribute('aria-label', chat.strings.sendingMessage);
+        node.append(spinner);
+        node.dataset.outgoing = '';
+        log.append(node);
+        log.scrollTop = log.scrollHeight;
+        return { node, time, spinner };
+    }
+
+    chat.composer(form, async (body) => {
         if (contact && Object.values(contact).includes('required')) {
             contactForm.querySelector('input:required')?.focus({ preventScroll: true });
             throw new Error(chat.strings.contactRequired);
@@ -302,17 +325,34 @@ window.KithChat.mountWidget = (widget) => {
         page.hash = '';
         body.set('page_url', page.href);
         body.set('page_title', document.title);
+        const { node, time, spinner } = showOutgoing(body);
+        sending = true;
+        polling.stop();
         try {
-            await chat.request('/visitor', { token: session.token, body });
+            if (navigator.locks) {
+                await navigator.locks.request(storageKey, ensureSession);
+            } else {
+                ensureSession();
+            }
+            const result = await chat.request('/visitor', { token: session.token, body });
+            session.active = true;
+            saveSession();
+            lastActivity = Date.now();
+            if (result.message <= last) {
+                node.remove();
+            } else {
+                node.dataset.outgoing = String(result.message);
+                spinner.remove();
+                time.hidden = false;
+            }
         } catch (failure) {
+            node.remove();
             if (failure.data?.contact) showContact(failure.data.contact);
             throw failure;
+        } finally {
+            sending = false;
+            polling.refresh();
         }
-        session.active = true;
-        saveSession();
-        lastActivity = Date.now();
-        await polling.refresh();
-        if (!panel.hidden) log.scrollTop = log.scrollHeight;
-    });
+    }, { clearOnSend: true });
     if (session.active) polling.refresh();
 };

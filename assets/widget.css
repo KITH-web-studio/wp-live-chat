@@ -184,6 +184,25 @@
     font-variant-numeric: tabular-nums;
 }
 
+.kith-outgoing-spinner {
+    box-sizing: border-box;
+    inline-size: 11px;
+    block-size: 11px;
+    margin: 2px;
+    border: 1.5px solid var(--kith-line);
+    border-block-start-color: var(--kith-muted);
+    border-radius: 50%;
+    animation: kith-outgoing-spin .8s linear infinite;
+}
+
+.kith-outgoing-attachment { overflow-wrap: anywhere; }
+
+@keyframes kith-outgoing-spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .kith-outgoing-spinner { animation: none; }
+}
+
 .kith:is(.kith-widget, .kith-widget-preview) .kith-bubble .kith-file { color: inherit; }
 .kith:is(.kith-widget, .kith-widget-preview) .kith-older { color: var(--kith-muted); }
 

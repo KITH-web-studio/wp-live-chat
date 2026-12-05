@@ -93,7 +93,7 @@
         element.hidden = !message;
     }
 
-    function composer(form, send) {
+    function composer(form, send, { clearOnSend = false } = {}) {
         const input = form.querySelector('textarea');
         const upload = form.querySelector('input[type=file]');
         const fileName = form.querySelector('.kith-filename');
@@ -172,15 +172,23 @@
             body.set('body', message);
             body.set('key', key ||= randomHex(16));
             if (file) body.set('attachment', file);
+            const draft = input.value;
+            const attachment = file;
             busy = true;
             button.disabled = true;
             input.readOnly = true;
             upload.disabled = true;
             notice(status);
+            if (clearOnSend) reset();
             try {
                 await send(body);
-                reset();
+                if (!clearOnSend) reset();
             } catch (error) {
+                if (clearOnSend) {
+                    input.value = draft;
+                    selectAttachment(attachment);
+                    key = body.get('key');
+                }
                 notice(status, error.message || strings.network);
             } finally {
                 busy = false;

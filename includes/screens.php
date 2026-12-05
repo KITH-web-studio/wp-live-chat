@@ -22,6 +22,7 @@ final class Screens
             'locale' => str_replace('_', '-', determine_locale()),
             'strings' => [
                 'network' => __('Could not connect. Try again.', 'kith-live-chat'),
+                'sendingMessage' => __('Sending message', 'kith-live-chat'),
                 'download' => __('Download', 'kith-live-chat'),
                 'loading' => __('Loading…', 'kith-live-chat'),
                 'fileSize' => __('Choose a file up to 5 MB.', 'kith-live-chat'),
@@ -84,16 +85,16 @@ final class Screens
                 self::deferred_asset_url('style', 'kith-chat-widget', 'widget.css', self::widget_style_version()),
             ],
             'scripts' => [
-                self::deferred_asset_url('script', 'kith-chat-common', 'common.js'),
+                self::deferred_asset_url('script', 'kith-chat-common', 'common.js', (string) filemtime(plugin_dir_path(FILE) . 'assets/common.js')),
                 self::deferred_asset_url('script', 'kith-chat-images', 'images.js'),
-                self::deferred_asset_url('script', 'kith-chat-widget', 'widget.js'),
+                self::deferred_asset_url('script', 'kith-chat-widget', 'widget.js', (string) filemtime(plugin_dir_path(FILE) . 'assets/widget.js')),
             ],
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         if ($data === false) {
             return;
         }
         echo '<template id="kith-chat-widget-template">';
-        self::widget_view(Appearance::get());
+        self::widget_view(Appearance::widget_options());
         echo '</template>';
 
         $loader = <<<'JS'

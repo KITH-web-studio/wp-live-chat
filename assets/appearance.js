@@ -33,16 +33,19 @@
     }
 
     function updatePreview() {
-        preview.dataset.theme = field('theme').value;
-        preview.dataset.position = field('position').value;
-        preview.dataset.launcherStyle = field('launcher_style').value;
-
         target('[data-widget-title]').textContent = field('title').value.trim() || field('title').placeholder;
         const greeting = target('[data-widget-greeting]');
-        greeting.textContent = field('greeting').value;
+        const greetingField = field('greeting');
+        greetingField.disabled = field('hide_greeting')?.checked ?? false;
+        greeting.textContent = greetingField.disabled ? '' : greetingField.value.trim() || greetingField.placeholder;
         greeting.hidden = !greeting.textContent.trim();
         target('textarea').placeholder = field('placeholder').value.trim() || field('placeholder').placeholder;
         target('[data-launcher-label]').textContent = field('launcher_label').value.trim() || field('launcher_label').placeholder;
+
+        if (!upload) return;
+        preview.dataset.theme = field('theme').value;
+        preview.dataset.position = field('position').value;
+        preview.dataset.launcherStyle = field('launcher_style').value;
 
         const accent = field('accent').value;
         const launcher = field('launcher_color').value;
@@ -67,7 +70,7 @@
         }
     }
 
-    upload.addEventListener('change', () => {
+    upload?.addEventListener('change', () => {
         if (temporaryImage) URL.revokeObjectURL(temporaryImage);
         temporaryImage = upload.files[0] ? URL.createObjectURL(upload.files[0]) : '';
         updatePreview();

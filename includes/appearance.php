@@ -8,6 +8,8 @@ final class Appearance
 {
     public const PAGE = 'kith-live-chat-appearance';
     public const OPTION = 'kith_chat_appearance';
+    public const TEXT_LIMITS = ['title' => 60, 'greeting' => 240, 'placeholder' => 80, 'launcher_label' => 32];
+    private const TEXT_OPTION_PREFIX = 'kith_chat_texts_';
     private const ICON_LIMIT = 256 * 1024;
 
     public static function defaults(): array
@@ -34,6 +36,42 @@ final class Appearance
         $options = is_array($stored) ? array_intersect_key($stored, $defaults) + $defaults : $defaults;
         $options['accent'] = self::color((string) $options['accent']) ?: $defaults['accent'];
         $options['launcher_color'] = self::color((string) $options['launcher_color']);
+        return $options;
+    }
+
+    public static function text_languages(): array
+    {
+        if (!function_exists('pll_languages_list')) {
+            return [];
+        }
+
+        $slugs = pll_languages_list(['fields' => 'slug']);
+        $names = pll_languages_list(['fields' => 'name']);
+        $languages = [];
+        foreach ($slugs as $index => $slug) {
+            $languages[$slug] = $names[$index] ?? $slug;
+        }
+        return $languages;
+    }
+
+    public static function default_language(): string
+    {
+        return function_exists('pll_default_language') ? (string) pll_default_language() : '';
+    }
+
+    public static function translated_texts(string $language): array
+    {
+        $texts = get_option(self::TEXT_OPTION_PREFIX . $language, []);
+        return is_array($texts) ? array_intersect_key($texts, self::TEXT_LIMITS) : [];
+    }
+
+    public static function widget_options(): array
+    {
+        $options = self::get();
+        $language = function_exists('pll_current_language') ? (string) pll_current_language() : '';
+        if ($language !== '' && $language !== self::default_language()) {
+            $options = self::translated_texts($language) + $options;
+        }
         return $options;
     }
 
@@ -100,13 +138,40 @@ final class Appearance
             wp_die(esc_html__('You do not have permission to edit widget appearance.', 'kith-live-chat'), '', ['response' => 403]);
         }
         check_admin_referer('kith_chat_appearance');
-        $result = self::save_options();
+        $language = self::submitted('language');
+        if ($language !== '' && !isset(self::text_languages()[$language])) {
+            wp_die(esc_html__('Invalid language.'));
+        }
+        $localized = $language !== '' && $language !== self::default_language();
+        $result = $localized ? self::save_translation($language) : self::save_options();
         $message = is_wp_error($result) ? $result->get_error_message() : __('Widget appearance saved.', 'kith-live-chat');
         set_transient('kith_chat_appearance_notice_' . get_current_user_id(), [
             'ok' => !is_wp_error($result), 'message' => $message,
         ], MINUTE_IN_SECONDS);
-        wp_safe_redirect(admin_url('admin.php?page=' . self::PAGE));
+        $redirect = admin_url('admin.php?page=' . self::PAGE);
+        wp_safe_redirect($localized ? add_query_arg('text_language', $language, $redirect) : $redirect);
         exit;
+    }
+
+    private static function save_translation(string $language): bool
+    {
+        $texts = [];
+        foreach (self::TEXT_LIMITS as $field => $limit) {
+            $value = self::submitted_text($field, $limit);
+            if ($value !== '') {
+                $texts[$field] = $value;
+            }
+        }
+        if (self::submitted('hide_greeting') === '1') {
+            $texts['greeting'] = '';
+        }
+        $option = self::TEXT_OPTION_PREFIX . $language;
+        if ($texts) {
+            update_option($option, $texts, false);
+        } else {
+            delete_option($option);
+        }
+        return true;
     }
 
     private static function save_options(): bool|\WP_Error
@@ -114,12 +179,9 @@ final class Appearance
         $previous = self::get();
         $defaults = self::defaults();
         $options = [];
-        foreach (['title' => 60, 'greeting' => 240, 'placeholder' => 80, 'launcher_label' => 32] as $field => $limit) {
-            $value = $field === 'greeting' ? sanitize_textarea_field(self::submitted($field)) : sanitize_text_field(self::submitted($field));
-            if ($value === '' && $field !== 'greeting') {
-                $value = $defaults[$field];
-            }
-            $options[$field] = wp_html_excerpt($value, $limit);
+        foreach (self::TEXT_LIMITS as $field => $limit) {
+            $value = self::submitted_text($field, $limit);
+            $options[$field] = $value === '' && $field !== 'greeting' ? $defaults[$field] : $value;
         }
 
         $options['accent'] = self::color(self::submitted('accent')) ?: $defaults['accent'];
@@ -153,6 +215,13 @@ final class Appearance
     {
         $fields = $_POST['appearance'] ?? [];
         return isset($fields[$key]) && is_string($fields[$key]) ? wp_unslash($fields[$key]) : '';
+    }
+
+    private static function submitted_text(string $field, int $limit): string
+    {
+        $value = self::submitted($field);
+        $value = $field === 'greeting' ? sanitize_textarea_field($value) : sanitize_text_field($value);
+        return mb_substr($value, 0, $limit);
     }
 
     private static function color(string $value): string
