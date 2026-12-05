@@ -40,7 +40,8 @@ final class Outbox
                      AND (o.kind = 'email' OR (
                         %d = 1 AND NOT EXISTS (
                             SELECT 1 FROM $table old WHERE old.conversation_id = o.conversation_id
-                            AND old.kind <> 'email' AND old.state = 'pending' AND old.id < o.id
+                            AND old.kind NOT IN ('email','icon_waiting','icon_replied','icon_closed')
+                            AND old.state = 'pending' AND old.id < o.id
                         )
                      ))
                      ORDER BY o.id LIMIT 1",

@@ -7,6 +7,12 @@ defined('ABSPATH') || exit;
 final class Telegram
 {
     public const OPTION = 'kith_chat_telegram';
+    // Default forum topic stickers from getForumTopicIconStickers.
+    private const TOPIC_ICONS = [
+        'icon_waiting' => '5379748062124056162', // ❗
+        'icon_replied' => '5237699328843200968', // ✅
+        'icon_closed' => '5357315181649076022', // 📁
+    ];
 
     public static function settings(): array
     {
@@ -105,6 +111,17 @@ final class Telegram
             return new \WP_Error('kith_telegram_obsolete', __('The Telegram destination changed.', 'kith-live-chat'), ['permanent' => true]);
         }
         $thread = $conversation['tg_group'] === $group ? (int) $conversation['tg_thread'] : 0;
+        if (isset(self::TOPIC_ICONS[$job['kind']])) {
+            $latest = Store::latest_topic_icon_job((int) $conversation['id'], $group);
+            if (!$thread || (int) ($latest['id'] ?? 0) !== (int) $job['id']) {
+                return true;
+            }
+            $result = self::call($token, 'editForumTopic', [
+                'chat_id' => $group, 'message_thread_id' => $thread,
+                'icon_custom_emoji_id' => self::TOPIC_ICONS[$job['kind']],
+            ]);
+            return is_wp_error($result) && str_contains($result->get_error_message(), 'TOPIC_NOT_MODIFIED') ? true : $result;
+        }
         if ($job['kind'] === 'rename') {
             if (!$thread || $conversation['visitor_name'] === '') {
                 return true;

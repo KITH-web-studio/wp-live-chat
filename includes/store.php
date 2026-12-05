@@ -201,17 +201,19 @@ final class Store
                 $changes['last_visitor'] = $message;
             }
 
-            $group = $source !== 'telegram' ? Telegram::destination() : '';
+            $group = Telegram::destination();
+            $mirror = $group !== '' && $source !== 'telegram';
             $recipients = !$group && $source === 'visitor' ? EmailNotifications::recipients() : [];
             if ($row['status'] === 'closed') {
                 $changes['status'] = 'open';
-                if ($group && $row['tg_group'] === $group && $row['tg_thread']) {
+                if ($mirror && $row['tg_group'] === $group && $row['tg_thread']) {
                     self::enqueue($id, 0, $group, 'open', $now);
                 }
             }
-            if ($group) {
+            if ($mirror) {
                 self::enqueue($id, $message, $group, 'message', $now);
             }
+            $icon_queued = $group && self::queue_topic_icon($row, $group, $source === 'visitor' ? 'icon_waiting' : 'icon_replied', $now);
             foreach ($recipients as $recipient) {
                 self::enqueue($id, $message, $recipient, 'email', $now);
             }
@@ -223,7 +225,7 @@ final class Store
             return self::database_error();
         }
 
-        if ($group || $recipients) {
+        if ($mirror || $icon_queued || $recipients) {
             Outbox::wake();
         }
         return ['conversation' => $id, 'message' => $message];
@@ -290,7 +292,7 @@ final class Store
     {
         global $wpdb;
         $table = self::table('conversations');
-        $group = $telegram_message ? '' : Telegram::destination();
+        $group = Telegram::destination();
         $wpdb->query('START TRANSACTION');
 
         try {
@@ -312,7 +314,10 @@ final class Store
                 }
                 self::write($wpdb->update($table, $changes, ['id' => $id]));
                 if ($changed && $group) {
-                    self::enqueue($id, 0, $group, $status, $now);
+                    if (!$telegram_message) {
+                        self::enqueue($id, 0, $group, $status, $now);
+                    }
+                    self::queue_topic_icon($row, $group, self::status_icon_kind($id, $status), $now);
                 }
             }
             self::write($wpdb->query('COMMIT'));
@@ -324,6 +329,46 @@ final class Store
             Outbox::wake();
         }
         return true;
+    }
+
+    private static function status_icon_kind(int $id, string $status): string
+    {
+        if ($status === 'closed') {
+            return 'icon_closed';
+        }
+
+        global $wpdb;
+        $table = self::table('messages');
+        $source = $wpdb->get_var($wpdb->prepare(
+            "SELECT source FROM $table WHERE conversation_id = %d AND source IN ('visitor','operator','telegram') ORDER BY id DESC LIMIT 1",
+            $id
+        ));
+        return in_array($source, ['operator', 'telegram'], true) ? 'icon_replied' : 'icon_waiting';
+    }
+
+    private static function queue_topic_icon(array $conversation, string $group, string $kind, string $now): bool
+    {
+        $id = (int) $conversation['id'];
+        $latest = self::latest_topic_icon_job($id, $group);
+        $linked = $conversation['tg_group'] === $group && $conversation['tg_thread'];
+        if ($linked && ($latest['kind'] ?? '') === $kind && in_array($latest['state'], ['pending', 'sent'], true)) {
+            return false;
+        }
+
+        self::enqueue($id, 0, $group, $kind, $now);
+        return true;
+    }
+
+    public static function latest_topic_icon_job(int $id, string $group): ?array
+    {
+        global $wpdb;
+        $table = self::table('outbox');
+        return $wpdb->get_row($wpdb->prepare(
+            "SELECT id, kind, state FROM $table WHERE conversation_id = %d AND destination = %s
+             AND kind IN ('icon_waiting','icon_replied','icon_closed') ORDER BY id DESC LIMIT 1",
+            $id,
+            $group
+        ), ARRAY_A);
     }
 
     private static function enqueue(int $id, int $message, string $destination, string $kind, string $now): void
@@ -432,7 +477,8 @@ final class Store
         global $wpdb;
         $table = self::table('outbox');
         $state = $wpdb->get_var($wpdb->prepare(
-            "SELECT state FROM $table WHERE conversation_id = %d AND kind <> 'email' AND state IN ('pending','failed')
+            "SELECT state FROM $table WHERE conversation_id = %d AND kind NOT IN ('email','icon_waiting','icon_replied','icon_closed')
+             AND state IN ('pending','failed')
              ORDER BY id DESC LIMIT 1",
             $id
         ));
