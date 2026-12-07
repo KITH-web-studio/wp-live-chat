@@ -9,10 +9,8 @@ final class AppearanceScreen
     public static function assets(): void
     {
         $base = plugin_dir_url(FILE) . 'assets/';
-        wp_enqueue_style('kith-chat-common', $base . 'chat.css', [], VERSION);
-        Screens::widget_style();
         $directory = plugin_dir_path(FILE) . 'assets/';
-        wp_enqueue_style('kith-chat-appearance', $base . 'appearance.css', ['kith-chat-widget'], (string) filemtime($directory . 'appearance.css'));
+        wp_enqueue_style('kith-chat-appearance', $base . 'appearance.css', [], (string) filemtime($directory . 'appearance.css'));
         wp_enqueue_script('kith-chat-appearance', $base . 'appearance.js', [], (string) filemtime($directory . 'appearance.js'), true);
     }
 
@@ -123,6 +121,12 @@ final class AppearanceScreen
                                     value="<?php echo esc_attr($options['launcher_color'] ?: '#ffffff'); ?>">
                                 <output for="kith-appearance-launcher-color" data-color-value="launcher_color"><?php echo esc_html($options['launcher_color'] ?: '#ffffff'); ?></output>
                             </div>
+                            <?php if (current_user_can('unfiltered_html')) : ?>
+                                <h2><?php esc_html_e('Custom CSS', 'kith-live-chat'); ?></h2>
+                                <?php self::css_field('launcher_css', __('Chat button CSS', 'kith-live-chat'), $options, '.kith-launch { border-radius: 12px; }'); ?>
+                                <?php self::css_field('panel_css', __('Chat window CSS', 'kith-live-chat'), $options, '.kith-panel { border-radius: 12px; }'); ?>
+                                <p class="description"><?php esc_html_e('Enter complete CSS rules. They apply inside the chat widget and its preview.', 'kith-live-chat'); ?></p>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php submit_button(__('Save appearance', 'kith-live-chat')); ?>
                     </form>
@@ -130,11 +134,30 @@ final class AppearanceScreen
 
                 <section class="kith-appearance-preview" aria-labelledby="kith-preview-heading">
                     <h2 id="kith-preview-heading"><?php esc_html_e('Preview', 'kith-live-chat'); ?></h2>
-                    <div class="kith-preview-surface">
-                        <?php Screens::widget_view($texts + $options, true); ?>
+                    <div class="kith-preview-surface" data-kith-preview-surface
+                        data-custom-styles="<?php echo esc_attr((string) wp_json_encode(Appearance::custom_styles($options))); ?>">
+                        <template>
+                            <?php foreach (Screens::widget_styles() as $url) : ?>
+                                <link rel="stylesheet" href="<?php echo esc_url($url); ?>">
+                            <?php endforeach; ?>
+                            <?php Screens::widget_view($texts + $options, true); ?>
+                        </template>
                     </div>
                 </section>
             </div>
+        </div>
+        <?php
+    }
+
+    private static function css_field(string $key, string $label, array $options, string $example): void
+    {
+        $id = 'kith-appearance-' . $key;
+        ?>
+        <div class="kith-field">
+            <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($label); ?></label>
+            <textarea id="<?php echo esc_attr($id); ?>" class="code" name="appearance[<?php echo esc_attr($key); ?>]"
+                rows="4" maxlength="<?php echo (int) Appearance::CSS_LIMIT; ?>" spellcheck="false" autocomplete="off"
+                placeholder="<?php echo esc_attr($example); ?>"><?php echo esc_textarea((string) $options[$key]); ?></textarea>
         </div>
         <?php
     }

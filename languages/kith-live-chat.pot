@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Kith Live Chat plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.17\n"
+"Project-Id-Version: Kith Live Chat 0.4.18\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/kith-live-chat\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -896,4 +896,25 @@ msgstr ""
 
 #: includes/screens.php:449
 msgid "Load earlier notes"
+msgstr ""
+
+#: includes/appearance-screen.php:125
+msgid "Custom CSS"
+msgstr ""
+
+#: includes/appearance-screen.php:126
+msgid "Chat button CSS"
+msgstr ""
+
+#: includes/appearance-screen.php:127
+msgid "Chat window CSS"
+msgstr ""
+
+#: includes/appearance-screen.php:128
+msgid ""
+"Enter complete CSS rules. They apply inside the chat widget and its preview."
+msgstr ""
+
+#: includes/appearance.php:209
+msgid "Custom CSS exceeds the character limit."
 msgstr ""

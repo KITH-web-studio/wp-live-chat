@@ -5,8 +5,25 @@
     if (!screen) return;
 
     const form = screen.querySelector('[data-kith-appearance-form]');
-    const preview = screen.querySelector('[data-kith-preview]');
+    const surface = screen.querySelector('[data-kith-preview-surface]');
+    const root = surface.attachShadow({ mode: 'open' });
+    const content = surface.querySelector('template').content;
+    const preview = content.querySelector('[data-kith-preview]');
+    preview.style.visibility = 'hidden';
+    const stylesReady = [...content.querySelectorAll('link[rel=stylesheet]')].map(link => new Promise(resolve => {
+        link.addEventListener('load', resolve, { once: true });
+        link.addEventListener('error', resolve, { once: true });
+    }));
+    root.append(content);
+    Promise.all(stylesReady).then(() => preview.style.removeProperty('visibility'));
     const field = (name) => form.elements.namedItem('appearance[' + name + ']');
+    const nonce = document.currentScript?.nonce;
+    const customStyles = Object.entries(JSON.parse(surface.dataset.customStyles)).map(([name, css]) => {
+        const style = document.createElement('style');
+        if (nonce) style.nonce = nonce;
+        root.append(style);
+        return { input: field(name), css, style };
+    });
     const target = (selector) => preview.querySelector(selector);
     const upload = form.elements.namedItem('kith_launcher_image');
     const customImage = target('[data-launcher-icon="custom"] img');
@@ -41,6 +58,11 @@
         greeting.hidden = !greeting.textContent.trim();
         target('textarea').placeholder = field('placeholder').value.trim() || field('placeholder').placeholder;
         target('[data-launcher-label]').textContent = field('launcher_label').value.trim() || field('launcher_label').placeholder;
+
+        for (const { input, css, style } of customStyles) {
+            const value = input?.value ?? css;
+            if (style.textContent !== value) style.textContent = value;
+        }
 
         if (!upload) return;
         preview.dataset.theme = field('theme').value;

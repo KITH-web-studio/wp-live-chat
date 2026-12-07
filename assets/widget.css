@@ -46,7 +46,7 @@
 }
 
 .kith-widget {
-    --kith-edge: 1rem;
+    --kith-edge: 16px;
     position: fixed;
     z-index: 99999;
     right: max(var(--kith-edge), env(safe-area-inset-right));
@@ -59,12 +59,12 @@
     left: max(var(--kith-edge), env(safe-area-inset-left));
 }
 
-.kith:is(.kith-widget, .kith-widget-preview) .kith-panel {
+:where(.kith-widget, .kith-widget-preview) .kith-panel {
     display: flex;
     flex-direction: column;
-    inline-size: min(23rem, calc(100vw - 2 * var(--kith-edge, .75rem)));
-    block-size: min(28.3125rem, calc(100vh - 4rem));
-    block-size: min(28.3125rem, calc(100dvh - 4rem));
+    inline-size: min(368px, calc(100vw - 2 * var(--kith-edge, 12px)));
+    block-size: min(453px, calc(100vh - 64px));
+    block-size: min(453px, calc(100dvh - 64px));
     overflow: hidden;
     border: 1px solid var(--kith-line);
     border-radius: 16px;
@@ -73,9 +73,9 @@
 }
 
 @media (min-width: 768px) {
-    .kith.kith-widget .kith-panel {
-        block-size: min(clamp(28.3125rem, 50vh, 42rem), calc(100vh - 4rem));
-        block-size: min(clamp(28.3125rem, 50dvh, 42rem), calc(100dvh - 4rem));
+    :where(.kith-widget) .kith-panel {
+        block-size: min(clamp(453px, 50vh, 672px), calc(100vh - 64px));
+        block-size: min(clamp(453px, 50dvh, 672px), calc(100dvh - 64px));
     }
 }
 
@@ -86,9 +86,9 @@
     flex: none;
     align-items: center;
     justify-content: space-between;
-    gap: .65rem;
+    gap: 10.4px;
     min-block-size: 54px;
-    padding: .35rem .7rem .35rem 1rem;
+    padding: 5.6px 11.2px 5.6px 16px;
     border-block-end: 1px solid var(--kith-line);
 }
 
@@ -114,12 +114,12 @@
 .kith-minimize:not(:disabled):hover { background: var(--kith-canvas); }
 
 .kith:is(.kith-widget, .kith-widget-preview) .kith-log {
-    gap: .65rem;
-    padding: .85rem .9rem;
+    gap: 10.4px;
+    padding: 13.6px 14.4px;
     background: var(--kith-surface);
 }
 
-.kith-intro { display: flex; flex-direction: column; gap: .65rem; }
+.kith-intro { display: flex; flex-direction: column; gap: 10.4px; }
 
 .kith:is(.kith-widget, .kith-widget-preview) .kith-greeting {
     align-self: flex-start;
@@ -133,8 +133,8 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: .55rem;
-    margin: .12rem 0 .2rem;
+    gap: 8.8px;
+    margin: 1.9px 0 3.2px;
     color: var(--kith-muted);
     font-size: 11px;
     text-align: center;
@@ -161,9 +161,9 @@
 
 .kith:is(.kith-widget, .kith-widget-preview) .kith-message-own { align-items: flex-end; }
 
-.kith .kith-bubble {
+:where(.kith-widget, .kith-widget-preview) .kith-bubble {
     min-inline-size: 0;
-    padding: .47rem .69rem .56rem;
+    padding: 7.5px 11px 9px;
     border-radius: 13px 13px 13px 4px;
     background: var(--kith-incoming);
     color: var(--kith-ink);
@@ -198,14 +198,14 @@
 .kith-outgoing-attachment { overflow-wrap: anywhere; }
 
 .kith-feedback {
-    padding: .45rem .75rem;
+    padding: 7.2px 12px;
     border-block-start: 1px solid var(--kith-line);
     color: var(--kith-ink);
     font-size: 13px;
 }
 
-.kith-feedback p { margin: 0 0 .25rem; }
-.kith-feedback button { margin-inline-end: .25rem; }
+.kith-feedback p { margin: 0 0 4px; }
+.kith-feedback button { margin-inline-end: 4px; }
 
 @keyframes kith-outgoing-spin { to { transform: rotate(1turn); } }
 
@@ -218,15 +218,15 @@
 
 .kith:is(.kith-widget, .kith-widget-preview) .kith-compose {
     gap: 0;
-    padding: .55rem .75rem .75rem;
+    padding: 8.8px 12px 12px;
     border: 0;
 }
 
 .kith-composer-row {
     display: flex;
     align-items: flex-end;
-    gap: .25rem;
-    padding: .24rem;
+    gap: 4px;
+    padding: 3.8px;
     border-radius: 24px;
     background: var(--kith-canvas);
 }
@@ -235,9 +235,9 @@
     flex: 1;
     min-inline-size: 0;
     min-block-size: 36px;
-    max-block-size: 6rem;
+    max-block-size: 96px;
     field-sizing: content;
-    padding: .45rem .1rem;
+    padding: 7.2px 1.6px;
     border: 0;
     border-radius: 4px;
     background: transparent;
@@ -277,19 +277,19 @@
 }
 
 .kith:is(.kith-widget, .kith-widget-preview) .kith-primary:not(:disabled):hover { filter: brightness(.88); }
-.kith:is(.kith-widget, .kith-widget-preview) .kith-notice { margin-block-end: .35rem; border-radius: 7px; }
-.kith:is(.kith-widget, .kith-widget-preview) .kith-filename:not(:empty) { padding: .35rem .7rem 0; color: var(--kith-muted); }
+.kith:is(.kith-widget, .kith-widget-preview) .kith-notice { margin-block-end: 5.6px; border-radius: 7px; }
+.kith:is(.kith-widget, .kith-widget-preview) .kith-filename:not(:empty) { padding: 5.6px 11.2px 0; color: var(--kith-muted); }
 
-.kith:is(.kith-widget, .kith-widget-preview) .kith-launch {
+:where(.kith-widget, .kith-widget-preview) .kith-launch {
     position: relative;
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    gap: .45rem;
+    gap: 7.2px;
     min-inline-size: 48px;
     min-block-size: 48px;
     max-inline-size: 100%;
-    padding: 0 .75rem;
+    padding: 0 12px;
     border: 1px solid var(--kith-line);
     border-radius: 28px;
     background: var(--kith-launch-accent, var(--kith-surface));
@@ -345,14 +345,14 @@
     font-variant-numeric: tabular-nums;
 }
 
-.kith-widget-preview { display: flex; flex-direction: column; align-items: flex-end; gap: .75rem; }
+.kith-widget-preview { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .kith-widget-preview[data-position="left"] { align-items: flex-start; }
-.kith.kith-widget-preview .kith-panel { inline-size: min(23rem, 100%); block-size: 26rem; }
+:where(.kith-widget-preview) .kith-panel { inline-size: min(368px, 100%); block-size: 416px; }
 .kith.kith-widget-preview button:disabled { opacity: 1; }
 
 @media (max-width: 440px) {
-    .kith-widget { --kith-edge: .65rem; }
-    .kith-widget .kith-panel { inline-size: calc(100vw - 2 * var(--kith-edge)); }
+    .kith-widget { --kith-edge: 10.4px; }
+    :where(.kith-widget) .kith-panel { inline-size: calc(100vw - 2 * var(--kith-edge)); }
 }
 
 @media (pointer: coarse) {
@@ -363,10 +363,10 @@
 .kith .kith-contact-form {
     flex: none;
     display: grid;
-    gap: .55rem;
+    gap: 8.8px;
     min-inline-size: 0;
-    margin: 0 .75rem;
-    padding: .65rem .7rem .55rem;
+    margin: 0 12px;
+    padding: 10.4px 11.2px 8.8px;
     border: 1px solid var(--kith-line);
     border-radius: 14px;
     background: var(--kith-canvas);
@@ -375,7 +375,7 @@
 .kith .kith-contact-form h3 {
     display: flex;
     align-items: center;
-    gap: .5rem;
+    gap: 8px;
     margin: 0;
     color: var(--kith-ink);
     font: 675 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -395,18 +395,18 @@
 .kith-contact-icon svg { inline-size: 16px; block-size: 16px; }
 .kith .kith-contact-form .kith-notice { margin: 0; }
 
-.kith-contact-fields { display: grid; gap: .55rem; }
+.kith-contact-fields { display: grid; gap: 8.8px; }
 
 .kith .kith-contact-fields label {
     display: grid;
     min-inline-size: 0;
-    gap: .25rem;
+    gap: 4px;
     color: var(--kith-muted);
     font-size: 12px;
     font-weight: 550;
 }
 
-.kith-contact-required { display: none; margin-inline-start: .2rem; }
+.kith-contact-required { display: none; margin-inline-start: 3.2px; }
 .kith-contact-fields label:has(input:required) .kith-contact-required { display: inline; }
 
 .kith .kith-contact-fields input {
@@ -414,7 +414,7 @@
     inline-size: 100%;
     min-block-size: 38px;
     margin: 0;
-    padding: .35rem .55rem;
+    padding: 5.6px 8.8px;
     border: 1px solid var(--kith-line);
     border-color: color-mix(in srgb, var(--kith-line) 30%, var(--kith-muted));
     border-radius: 8px;
@@ -423,10 +423,10 @@
     font: 400 16px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.kith-contact-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.kith-contact-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5.6px; }
 .kith .kith-contact-actions button {
     min-block-size: 36px;
-    padding: .35rem .75rem;
+    padding: 5.6px 12px;
     border: 1px solid transparent;
     border-radius: 8px;
     font-size: 13px;
@@ -456,5 +456,5 @@
     .kith .kith-contact-actions button { min-block-size: 44px; }
 }
 
-.kith:is(.kith-widget, .kith-widget-preview) .kith-attachment-selection { padding-inline: .6rem; }
+.kith:is(.kith-widget, .kith-widget-preview) .kith-attachment-selection { padding-inline: 9.6px; }
 .kith:is(.kith-widget, .kith-widget-preview) .kith-filename:not(:empty) { padding-inline: 0; }

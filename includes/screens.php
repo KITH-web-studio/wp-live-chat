@@ -56,16 +56,13 @@ final class Screens
         ];
     }
 
-    private static function widget_style_version(): string
+    public static function widget_styles(): array
     {
-        return (string) filemtime(plugin_dir_path(FILE) . 'assets/widget.css');
-    }
-
-    public static function widget_style(): void
-    {
-        wp_enqueue_style(
-            'kith-chat-widget', plugins_url('assets/widget.css', FILE), ['kith-chat-common'], self::widget_style_version()
-        );
+        $directory = plugin_dir_path(FILE) . 'assets/';
+        return [
+            self::deferred_asset_url('style', 'kith-chat-common', 'chat.css', (string) filemtime($directory . 'chat.css')),
+            self::deferred_asset_url('style', 'kith-chat-widget', 'widget.css', (string) filemtime($directory . 'widget.css')),
+        ];
     }
 
     private static function deferred_asset_url(string $type, string $handle, string $file, string $version = VERSION): string
@@ -79,6 +76,7 @@ final class Screens
         if (!get_option('kith_chat_widget', '1')) {
             return;
         }
+        $options = Appearance::widget_options();
         $data = wp_json_encode([
             'config' => self::script_config() + [
                 'sessionKey' => 'kith-live-chat:' . wp_parse_url(home_url('/'), PHP_URL_PATH),
@@ -86,10 +84,8 @@ final class Screens
                 'hours' => BusinessHours::widget_config(),
                 'nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
             ],
-            'styles' => [
-                self::deferred_asset_url('style', 'kith-chat-common', 'chat.css', (string) filemtime(plugin_dir_path(FILE) . 'assets/chat.css')),
-                self::deferred_asset_url('style', 'kith-chat-widget', 'widget.css', self::widget_style_version()),
-            ],
+            'styles' => self::widget_styles(),
+            'customStyles' => array_values(Appearance::custom_styles($options)),
             'scripts' => [
                 self::deferred_asset_url('script', 'kith-chat-common', 'common.js', (string) filemtime(plugin_dir_path(FILE) . 'assets/common.js')),
                 self::deferred_asset_url('script', 'kith-chat-images', 'images.js'),
@@ -100,42 +96,56 @@ final class Screens
             return;
         }
         echo '<template id="kith-chat-widget-template">';
-        self::widget_view(Appearance::widget_options());
+        self::widget_view($options);
         echo '</template>';
 
         $loader = <<<'JS'
-            (({ config, styles, scripts }) => {
+            (({ config, styles, customStyles, scripts }) => {
                 const template = document.getElementById('kith-chat-widget-template');
                 const nonce = document.currentScript?.nonce;
                 if (!template) return;
 
-                function loadAsset(url, stylesheet) {
+                function loadAsset(url, shadow) {
                     return new Promise((resolve, reject) => {
-                        const asset = document.createElement(stylesheet ? 'link' : 'script');
+                        const asset = document.createElement(shadow ? 'link' : 'script');
                         asset.onload = resolve;
                         asset.onerror = reject;
-                        if (stylesheet) {
+                        if (shadow) {
                             asset.rel = 'stylesheet';
                             asset.href = url;
+                            shadow.append(asset);
                         } else {
                             asset.async = false;
                             asset.src = url;
                             if (nonce) asset.nonce = nonce;
+                            document.head.append(asset);
                         }
-                        document.head.append(asset);
                     });
                 }
 
                 function start() {
                     window.KithChatConfig = config;
+                    const host = document.createElement('div');
+                    host.setAttribute('data-kith-chat-host', '');
+                    host.style.setProperty('all', 'initial', 'important');
+                    host.style.setProperty('display', 'contents', 'important');
+                    const shadow = host.attachShadow({ mode: 'open' });
+                    document.body.append(host);
                     Promise.all([
-                        ...styles.map(url => loadAsset(url, true)),
-                        ...scripts.map(url => loadAsset(url, false)),
+                        ...styles.map(url => loadAsset(url, shadow)),
+                        ...scripts.map(url => loadAsset(url)),
                     ]).then(() => {
-                        const content = template.content;
-                        window.KithChat.mountWidget(content.firstElementChild);
-                        template.replaceWith(content);
-                    }).catch(() => template.remove());
+                        for (const css of customStyles) {
+                            if (!css) continue;
+                            const style = document.createElement('style');
+                            if (nonce) style.nonce = nonce;
+                            style.textContent = css;
+                            shadow.append(style);
+                        }
+                        const widget = template.content.firstElementChild;
+                        shadow.append(template.content);
+                        window.KithChat.mountWidget(widget);
+                    }).catch(() => host.remove()).finally(() => template.remove());
                 }
 
                 const afterLoad = () => setTimeout(start, 0);

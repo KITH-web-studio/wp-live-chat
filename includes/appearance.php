@@ -8,6 +8,8 @@ final class Appearance
 {
     public const PAGE = 'kith-live-chat-appearance';
     public const OPTION = 'kith_chat_appearance';
+    public const CSS_LIMIT = 12000;
+    private const CSS_FIELDS = ['launcher_css', 'panel_css'];
     public const TEXT_LIMITS = ['title' => 60, 'greeting' => 240, 'placeholder' => 80, 'launcher_label' => 32, 'offline_text' => 160];
     private const TEXT_OPTION_PREFIX = 'kith_chat_texts_';
     private const ICON_LIMIT = 256 * 1024;
@@ -27,6 +29,8 @@ final class Appearance
             'launcher_style' => 'icon',
             'icon' => 'chat',
             'icon_id' => 0,
+            'launcher_css' => '',
+            'panel_css' => '',
         ];
     }
 
@@ -74,6 +78,15 @@ final class Appearance
             $options = self::translated_texts($language) + $options;
         }
         return $options;
+    }
+
+    public static function custom_styles(array $options): array
+    {
+        $styles = [];
+        foreach (self::CSS_FIELDS as $field) {
+            $styles[$field] = is_string($options[$field] ?? null) ? $options[$field] : '';
+        }
+        return $styles;
     }
 
     public static function icon_names(): array
@@ -183,6 +196,20 @@ final class Appearance
         foreach (self::TEXT_LIMITS as $field => $limit) {
             $value = self::submitted_text($field, $limit);
             $options[$field] = $value === '' && $field !== 'greeting' ? $defaults[$field] : $value;
+        }
+
+        $options += self::custom_styles($previous);
+        if (current_user_can('unfiltered_html')) {
+            foreach (self::CSS_FIELDS as $field) {
+                if (!isset($_POST['appearance'][$field]) || !is_string($_POST['appearance'][$field])) {
+                    continue;
+                }
+                $css = trim(str_replace(["\r\n", "\r", "\0"], ["\n", "\n", ''], self::submitted($field)));
+                if (mb_strlen($css) > self::CSS_LIMIT) {
+                    return new \WP_Error('kith_css_length', __('Custom CSS exceeds the character limit.', 'kith-live-chat'));
+                }
+                $options[$field] = wp_check_invalid_utf8($css);
+            }
         }
 
         $options['accent'] = self::color(self::submitted('accent')) ?: $defaults['accent'];
