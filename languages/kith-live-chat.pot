@@ -1111,7 +1111,7 @@ msgstr ""
 msgid "No relevant products selected"
 msgstr ""
 
-msgid "Catalog ranking used because AI ranking was unavailable"
+msgid "What budget should I work with?"
 msgstr ""
 
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."

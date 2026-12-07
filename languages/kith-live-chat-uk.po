@@ -1107,8 +1107,8 @@ msgstr "Підхожих товарів немає"
 msgid "No relevant products selected"
 msgstr "Помічник не вибрав релевантних товарів"
 
-msgid "Catalog ranking used because AI ranking was unavailable"
-msgstr "Каталог упорядкував товари, бо ранжування ШІ недоступне"
+msgid "What budget should I work with?"
+msgstr "На який бюджет орієнтуватися?"
 
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте мову, тон та інші інструкції для помічника. За замовчуванням помічник відповідає мовою останнього повідомлення відвідувача."
