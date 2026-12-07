@@ -1059,5 +1059,8 @@ msgstr "Не вдалося підібрати відповідний товар
 msgid "I can help with this store, its products, and shopping questions."
 msgstr "Можу допомогти з питаннями про магазин, товари та покупки."
 
+msgid "I found these products in the catalog."
+msgstr "Ось що знайшов у каталозі."
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте мову, тон та інші інструкції для помічника. За замовчуванням помічник відповідає мовою останнього повідомлення відвідувача."

@@ -1063,5 +1063,8 @@ msgstr ""
 msgid "I can help with this store, its products, and shopping questions."
 msgstr ""
 
+msgid "I found these products in the catalog."
+msgstr ""
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr ""

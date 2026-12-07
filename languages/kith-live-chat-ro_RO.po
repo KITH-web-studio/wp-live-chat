@@ -1059,5 +1059,8 @@ msgstr "Nu am găsit un produs potrivit în catalog. Spune-mi puțin mai multe d
 msgid "I can help with this store, its products, and shopping questions."
 msgstr "Te pot ajuta cu întrebări despre magazin, produse și cumpărături."
 
+msgid "I found these products in the catalog."
+msgstr "Iată ce am găsit în catalog."
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, răspunsurile folosesc limba celui mai recent mesaj al vizitatorului."
