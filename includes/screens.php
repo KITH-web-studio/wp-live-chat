@@ -602,7 +602,12 @@ final class Screens
                 $result = __('Widget settings saved.', 'kith-live-chat');
                 break;
             case 'assistant':
-                $result = Assistant::save(self::submitted('assistant_key'), self::submitted('assistant_clear_key') === '1');
+                $instructions = $_POST['assistant_instructions'] ?? null;
+                $result = Assistant::save(
+                    self::submitted('assistant_key'),
+                    self::submitted('assistant_clear_key') === '1',
+                    is_string($instructions) ? wp_unslash($instructions) : null
+                );
                 break;
             case 'email':
                 $input = $_POST['recipients'] ?? '';

@@ -1049,3 +1049,9 @@ msgstr "Groq вернул HTTP %d."
 
 msgid "Groq returned an unreadable answer."
 msgstr "Groq вернул ответ, который не удалось прочитать."
+
+msgid "System prompt"
+msgstr "Системный промпт"
+
+msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
+msgstr "Задайте язык, тон и другие инструкции для помощника. По умолчанию помощник отвечает на языке последнего сообщения посетителя."

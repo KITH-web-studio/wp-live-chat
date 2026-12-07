@@ -1053,3 +1053,9 @@ msgstr ""
 
 msgid "Groq returned an unreadable answer."
 msgstr ""
+
+msgid "System prompt"
+msgstr ""
+
+msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
+msgstr ""
