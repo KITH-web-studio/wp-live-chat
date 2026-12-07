@@ -55,12 +55,14 @@ final class Reports
     {
         global $wpdb;
         $table = Store::table('messages');
+        $conversations = Store::table('conversations');
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT COUNT(*) AS conversations,COUNT(first_reply) AS answered,AVG(first_reply) AS seconds
              FROM (SELECT (SELECT TIMESTAMPDIFF(SECOND,m.created,r.created) FROM $table r
                            WHERE r.conversation_id = m.conversation_id AND r.id > m.id AND r.source IN ('operator','telegram')
                            ORDER BY r.id LIMIT 1) AS first_reply
-                   FROM $table m WHERE m.source = 'visitor' AND m.created >= %s AND m.created < %s
+                   FROM $table m JOIN $conversations c ON c.id = m.conversation_id AND c.test_mode = 0
+                   WHERE m.source = 'visitor' AND m.created >= %s AND m.created < %s
                    AND NOT EXISTS (SELECT 1 FROM $table earlier WHERE earlier.conversation_id = m.conversation_id
                                    AND earlier.source = 'visitor' AND earlier.id < m.id)) first_messages",
             gmdate('Y-m-d H:i:s', $from), gmdate('Y-m-d H:i:s', $until)

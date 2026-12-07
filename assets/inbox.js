@@ -113,7 +113,7 @@
             heading.className = 'kith-conversation-title';
             const name = document.createElement('span');
             name.className = 'kith-conversation-name';
-            name.textContent = label(item.id, item.visitor_name);
+            name.textContent = label(item.id, item.visitor_name) + (Number(item.test_mode) ? ' · ' + chat.strings.testConversation : '');
             heading.append(name);
             if (Number(item.unread)) {
                 const dot = document.createElement('span');
@@ -304,7 +304,7 @@
         closed = data.status === 'closed';
         form.hidden = closed;
         thread.dataset.closed = String(closed);
-        title.textContent = label(data.conversation, data.visitor_name);
+        title.textContent = label(data.conversation, data.visitor_name) + (data.test_mode ? ' · ' + chat.strings.testConversation : '');
         visitorEmailRow.hidden = !data.visitor_email;
         visitorEmail.textContent = data.visitor_email || '';
         if (data.visitor_email) visitorEmail.href = 'mailto:' + encodeURIComponent(data.visitor_email).replace('%40', '@');

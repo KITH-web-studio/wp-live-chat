@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 final class Store
 {
     public const MAX_FILE = 5 * 1024 * 1024;
-    public const SCHEMA_VERSION = '2';
+    public const SCHEMA_VERSION = '3';
     private const CONTACT_EVENT = 'system:contact';
 
     public static function table(string $name): string
@@ -30,6 +30,7 @@ final class Store
             "CREATE TABLE $conversations (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 token_hash char(64) NOT NULL,
+                test_mode tinyint(1) unsigned NOT NULL DEFAULT 0,
                 status varchar(10) NOT NULL DEFAULT 'open',
                 contacts_done tinyint(1) unsigned NOT NULL DEFAULT 1,
                 visitor_name varchar(80) NOT NULL DEFAULT '',
@@ -237,11 +238,12 @@ final class Store
         try {
             if (is_string($conversation)) {
                 self::write($wpdb->query($wpdb->prepare(
-                    "INSERT INTO $conversations (token_hash,updated,contacts_done) VALUES (%s,%s,%d)
+                    "INSERT INTO $conversations (token_hash,updated,contacts_done,test_mode) VALUES (%s,%s,%d,%d)
                     ON DUPLICATE KEY UPDATE id = id",
                     $conversation,
                     $now,
-                    (int) !array_diff(Contacts::settings(), ['hidden'])
+                    (int) !array_diff(Contacts::settings(), ['hidden']),
+                    (int) !empty($context['test_mode'])
                 )));
                 $selector = $wpdb->prepare('token_hash = %s', $conversation);
             } else {
@@ -259,6 +261,10 @@ final class Store
             if ($duplicate) {
                 self::write($wpdb->query('COMMIT'));
                 return ['conversation' => $id, 'message' => $duplicate];
+            }
+            if ($source === 'ai' && !self::assistant_can_reply($row, (int) ($context['assistant_message'] ?? 0))) {
+                self::write($wpdb->query('COMMIT'));
+                return ['conversation' => $id, 'message' => 0];
             }
             $contact = $source === 'visitor' ? Contacts::prompt($row) : null;
             if ($contact && in_array('required', $contact, true)) {
@@ -304,9 +310,9 @@ final class Store
                 }
             }
 
-            $group = Telegram::destination();
+            $group = $row['test_mode'] ? '' : Telegram::destination();
             $mirror = $group !== '' && $source !== 'telegram';
-            $recipients = !$group && $source === 'visitor' ? EmailNotifications::recipients() : [];
+            $recipients = !$row['test_mode'] && !$group && $source === 'visitor' ? EmailNotifications::recipients() : [];
             if ($row['status'] === 'closed') {
                 $changes['status'] = 'open';
                 if ($mirror && $row['tg_group'] === $group && $row['tg_thread']) {
@@ -317,7 +323,8 @@ final class Store
                 self::enqueue($id, $message, $group, 'message', $now);
             }
             $icon_queued = $group && self::queue_topic_icon($row, $group, $source === 'visitor' ? 'icon_waiting' : 'icon_replied', $now);
-            $reply_email = in_array($source, ['operator', 'telegram'], true) && VisitorEmail::enabled() && is_email($row['visitor_email']);
+            $reply_email = !$row['test_mode'] && in_array($source, ['operator', 'telegram'], true)
+                && VisitorEmail::enabled() && is_email($row['visitor_email']);
             if ($reply_email) {
                 self::enqueue($id, $message, $row['visitor_email'], 'reply_email', gmdate('Y-m-d H:i:s', time() + VisitorEmail::DELAY));
             }
@@ -336,6 +343,33 @@ final class Store
             Outbox::wake();
         }
         return ['conversation' => $id, 'message' => $message];
+    }
+
+    public static function assistant_can_reply(array $chat, int $message): bool
+    {
+        if (!$chat['test_mode'] || $chat['status'] !== 'open' || !$message) {
+            return false;
+        }
+        global $wpdb;
+        $table = self::table('messages');
+        $id = (int) $chat['id'];
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM $table WHERE conversation_id = %d AND source IN ('visitor','ai')
+             AND NOT EXISTS (SELECT 1 FROM $table human WHERE human.conversation_id = %d AND human.source IN ('operator','telegram'))
+             ORDER BY id DESC LIMIT 1",
+            $id, $id
+        )) === $message;
+    }
+
+    public static function assistant_history(int $conversation, int $through): array
+    {
+        global $wpdb;
+        $table = self::table('messages');
+        return array_reverse($wpdb->get_results($wpdb->prepare(
+            "SELECT source,body,file_name,page_url FROM $table WHERE conversation_id = %d AND id <= %d
+             AND source IN ('visitor','ai') ORDER BY id DESC LIMIT 12",
+            $conversation, $through
+        ), ARRAY_A) ?: []);
     }
 
     public static function save_contact(int $id, array $input): bool|\WP_Error
@@ -380,7 +414,7 @@ final class Store
                 $changes['updated'] = $now;
             }
             self::write($wpdb->update($table, $changes, ['id' => $id]));
-            $group = $contact['name'] !== '' ? Telegram::destination() : '';
+            $group = !$row['test_mode'] && $contact['name'] !== '' ? Telegram::destination() : '';
             if ($group) {
                 self::enqueue($id, 0, $group, 'rename', $now);
             }
@@ -407,6 +441,9 @@ final class Store
             if (!$row) {
                 $wpdb->query('ROLLBACK');
                 return new \WP_Error('kith_missing_chat', __('Conversation not found.', 'kith-live-chat'), ['status' => 404]);
+            }
+            if ($row['test_mode']) {
+                $group = '';
             }
             if ($telegram_message && $telegram_message <= (int) $row['tg_status_message']) {
                 self::write($wpdb->query('COMMIT'));
@@ -538,7 +575,7 @@ final class Store
             $row['created'] = str_replace(' ', 'T', $row['created']) . 'Z';
             if ($row['source'] === 'contact') {
                 $row['contact'] = ['name' => $row['contact_name'], 'email' => $row['contact_email']];
-            } elseif (!$staff && $row['source'] !== 'visitor') {
+            } elseif (!$staff && !in_array($row['source'], ['visitor', 'ai'], true)) {
                 $row['source'] = 'operator';
                 $row['author'] = '';
             }
@@ -558,6 +595,9 @@ final class Store
             'has_older' => !$after && $more,
             'feedback' => $conversation['feedback'], 'feedback_round' => (int) $conversation['feedback_round'],
         ];
+        if ($staff) {
+            $timeline['test_mode'] = (bool) $conversation['test_mode'];
+        }
         if (!$after && !$before && ($contact['name'] !== '' || $contact['email'] !== '')
             && !self::seen_request($id, self::CONTACT_EVENT)) {
             $timeline['previous_contact'] = $contact;
@@ -573,7 +613,7 @@ final class Store
         }
         $table = self::table('messages');
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table WHERE conversation_id = %d AND source IN ('operator','telegram') AND id > %d",
+            "SELECT COUNT(*) FROM $table WHERE conversation_id = %d AND source IN ('operator','telegram','ai') AND id > %d",
             $conversation['id'],
             $conversation['guest_read']
         ));
@@ -650,7 +690,7 @@ final class Store
         }
         $args[] = ($page - 1) * 40;
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT c.id,c.status,c.visitor_name,(c.last_visitor > c.staff_read) AS unread,$fields
+            "SELECT c.id,c.status,c.visitor_name,c.test_mode,(c.last_visitor > c.staff_read) AS unread,$fields
              FROM $conversations c JOIN $messages m ON m.id = c.last_message
              $join $where
              ORDER BY c.last_message DESC LIMIT 41 OFFSET %d",

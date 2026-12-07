@@ -9,7 +9,8 @@ final class Screens
     public static function register(): void
     {
         add_action('wp_footer', [self::class, 'widget']);
-        add_action('admin_menu', [self::class, 'menu']);
+        add_action('template_redirect', [WidgetAccess::class, 'private_preview']);
+        add_action('admin_menu', [self::class, 'menu'], 9);
         add_action('admin_enqueue_scripts', [self::class, 'admin_assets']);
         add_action('admin_post_kith_chat_settings', [self::class, 'save_settings']);
         add_action('admin_post_kith_chat_appearance', [Appearance::class, 'save']);
@@ -31,6 +32,8 @@ final class Screens
                 'empty' => __('No conversations yet.', 'kith-live-chat'),
                 'guest' => __('Visitor', 'kith-live-chat'),
                 'operator' => __('Support', 'kith-live-chat'),
+                'assistant' => __('AI assistant', 'kith-live-chat'),
+                'testConversation' => __('Test', 'kith-live-chat'),
                 'telegram' => __('Telegram', 'kith-live-chat'),
                 'closed' => __('Closed', 'kith-live-chat'),
                 'open' => __('Open', 'kith-live-chat'),
@@ -73,13 +76,16 @@ final class Screens
 
     public static function widget(): void
     {
-        if (!get_option('kith_chat_widget', '1')) {
+        if (!WidgetAccess::allowed()) {
             return;
         }
+        $testing = WidgetAccess::testing();
+        $session_key = 'kith-live-chat:' . wp_parse_url(home_url('/'), PHP_URL_PATH);
         $options = Appearance::widget_options();
         $data = wp_json_encode([
             'config' => self::script_config() + [
-                'sessionKey' => 'kith-live-chat:' . wp_parse_url(home_url('/'), PHP_URL_PATH),
+                'sessionKey' => $testing ? $session_key . ':test:' . get_current_user_id() : $session_key,
+                'testMode' => $testing,
                 'pageQueryKeys' => PageContext::QUERY_KEYS,
                 'hours' => BusinessHours::widget_config(),
                 'nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
@@ -293,6 +299,8 @@ final class Screens
         }
         add_submenu_page('kith-live-chat', __('Telegram and widget', 'kith-live-chat'), __('Settings', 'kith-live-chat'), 'manage_options', 'kith-live-chat-settings', [self::class, 'settings']);
         add_submenu_page('kith-live-chat', __('Chat report', 'kith-live-chat'), __('Reports', 'kith-live-chat'), 'manage_options', Reports::PAGE, [Reports::class, 'render']);
+        add_submenu_page('kith-live-chat', __('Knowledge sources', 'kith-live-chat'), __('Knowledge sources', 'kith-live-chat'),
+            'manage_options', KnowledgeScreen::PAGE, [KnowledgeScreen::class, 'render']);
     }
 
     public static function admin_assets(string $page): void
@@ -488,6 +496,9 @@ final class Screens
                 <label><input type="checkbox" name="widget" value="1" <?php checked((bool) get_option('kith_chat_widget', '1')); ?>>
                     <?php esc_html_e('Show the chat widget on the website', 'kith-live-chat'); ?>
                 </label>
+                <p><label><input type="checkbox" name="test_mode" value="1" aria-describedby="kith-test-mode-help" <?php checked(WidgetAccess::testing()); ?>>
+                    <?php esc_html_e('Test mode: show the widget only to administrators', 'kith-live-chat'); ?></label></p>
+                <p class="description" id="kith-test-mode-help"><?php esc_html_e('Keep the widget enabled and open the website while signed in as an administrator. Test chats appear in the inbox and are excluded from notifications and reports. Clear any external page cache after changing this setting.', 'kith-live-chat'); ?></p>
                 <h3 id="kith-contact-settings"><?php esc_html_e('Contact details after the first message', 'kith-live-chat'); ?></h3>
                 <p class="description"><?php esc_html_e('Visitors can send the first message before filling in these fields.', 'kith-live-chat'); ?></p>
                 <table class="form-table" role="presentation">
@@ -507,6 +518,8 @@ final class Screens
                     <?php esc_html_e('Email visitors about unread replies', 'kith-live-chat'); ?></label></p>
                 <p><button class="button button-primary" name="task" value="widget"><?php esc_html_e('Save widget settings', 'kith-live-chat'); ?></button></p>
             </form>
+            <hr>
+            <?php Assistant::fields(); ?>
             <hr>
             <h2><?php esc_html_e('Telegram', 'kith-live-chat'); ?></h2>
             <?php if ($setting) : ?>
@@ -574,9 +587,19 @@ final class Screens
                     }
                     update_option(VisitorEmail::OPTION, self::submitted('email_replies') === '1' ? '1' : '0', false);
                 }
-                update_option('kith_chat_widget', self::submitted('widget') === '1' ? '1' : '0');
+                $widget_changed = update_option('kith_chat_widget', self::submitted('widget') === '1' ? '1' : '0');
+                $test_changed = WidgetAccess::testing() !== (self::submitted('test_mode') === '1');
+                if ($test_changed) {
+                    update_option(WidgetAccess::TEST_OPTION, self::submitted('test_mode') === '1' ? '1' : '0');
+                }
                 Contacts::save(['name' => self::submitted('contact_name'), 'email' => self::submitted('contact_email')]);
+                if (($widget_changed || $test_changed) && function_exists('rocket_clean_domain')) {
+                    rocket_clean_domain();
+                }
                 $result = __('Widget settings saved.', 'kith-live-chat');
+                break;
+            case 'assistant':
+                $result = Assistant::save(self::submitted('assistant_key'), self::submitted('assistant_clear_key') === '1');
                 break;
             case 'email':
                 $input = $_POST['recipients'] ?? '';

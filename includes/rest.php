@@ -49,11 +49,12 @@ final class Rest
 
     public static function visitor_allowed(\WP_REST_Request $request): bool|\WP_Error
     {
-        if (!get_option('kith_chat_widget', '1')) {
+        $testing = WidgetAccess::testing();
+        if (!WidgetAccess::allowed() || $testing !== ($request->get_header('X-Kith-Test-Mode') === '1')) {
             return self::missing();
         }
         $token = (string) $request->get_header('X-Kith-Session');
-        if (!preg_match('/^[a-f0-9]{64}$/D', $token) && !VisitorEmail::looks_like_token($token)) {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $token) && ($testing || !VisitorEmail::looks_like_token($token))) {
             return new \WP_Error('kith_session', __('This chat session is invalid.', 'kith-live-chat'), ['status' => 403]);
         }
         return true;
@@ -61,7 +62,8 @@ final class Rest
 
     private static function token_hash(\WP_REST_Request $request): string
     {
-        return hash('sha256', $request->get_header('X-Kith-Session'));
+        $token = $request->get_header('X-Kith-Session');
+        return hash('sha256', WidgetAccess::testing() ? 'test:' . get_current_user_id() . ':' . $token : $token);
     }
 
     private static function visitor(\WP_REST_Request $request): ?array
@@ -147,9 +149,12 @@ final class Rest
             return self::missing();
         }
         $hash = self::token_hash($request);
+        $testing = WidgetAccess::testing();
         $key = 'guest:' . $payload['key'];
         if ($conversation && ($original = Store::seen_request((int) $conversation['id'], $key))) {
-            WooCommerce::remember((int) $conversation['id']);
+            if (!$testing) {
+                WooCommerce::remember((int) $conversation['id']);
+            }
             return ['conversation' => (int) $conversation['id'], 'message' => $original];
         }
         $identity = $conversation ? $conversation['token_hash'] : ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
@@ -165,10 +170,18 @@ final class Rest
             $conversation ? (int) $conversation['id'] : $hash,
             'visitor', $key, '', $payload['body'], $payload['file'],
             PageContext::capture($request->get_param('page_url'), $request->get_param('page_title')),
-            ['visitor_user' => get_current_user_id(), 'visitor_locale' => preg_match('/^[a-z]{2,3}(?:_[a-zA-Z0-9]+){0,3}$/D', $locale) && strlen($locale) <= 20 ? $locale : '']
+            [
+                'test_mode' => $testing,
+                'visitor_user' => get_current_user_id(),
+                'visitor_locale' => preg_match('/^[a-z]{2,3}(?:_[a-zA-Z0-9]+){0,3}$/D', $locale) && strlen($locale) <= 20 ? $locale : '',
+            ]
         );
         if (!is_wp_error($result)) {
-            WooCommerce::remember($result['conversation']);
+            if ($testing) {
+                Assistant::queue($result['conversation'], $result['message']);
+            } else {
+                WooCommerce::remember($result['conversation']);
+            }
         }
         return $result;
     }

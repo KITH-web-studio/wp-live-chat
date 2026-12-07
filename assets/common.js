@@ -28,6 +28,7 @@
     async function request(path, { token, query, body, signal } = {}) {
         const headers = new Headers({ Accept: 'application/json' });
         if (config.nonce) headers.set('X-WP-Nonce', config.nonce);
+        if (config.testMode) headers.set('X-Kith-Test-Mode', '1');
         if (token) headers.set('X-Kith-Session', token);
         if (body && !(body instanceof FormData)) {
             headers.set('Content-Type', 'application/json');
@@ -214,14 +215,20 @@
         }
         const author = document.createElement('span');
         const fromVisitor = message.source === 'visitor' || message.source === 'contact';
-        author.textContent = message.author || (fromVisitor ? strings.guest : strings.operator);
+        author.textContent = message.author || (message.source === 'ai' ? strings.assistant : fromVisitor ? strings.guest : strings.operator);
         if (message.source === 'telegram') author.textContent += ' · ' + strings.telegram;
         let content = node;
         if (visitorView) {
             content = document.createElement('div');
             content.className = 'kith-bubble';
-            author.className = 'kith-sr';
-            node.append(author, content);
+            if (message.source === 'ai') {
+                author.className = 'kith-assistant-author';
+                content.append(author);
+                node.append(content);
+            } else {
+                author.className = 'kith-sr';
+                node.append(author, content);
+            }
             if (time) {
                 time.className = 'kith-time';
                 node.append(time);

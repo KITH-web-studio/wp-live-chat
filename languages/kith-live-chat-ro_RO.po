@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.18\n"
+"Project-Id-Version: Kith Live Chat 0.4.19\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -914,3 +914,117 @@ msgstr ""
 #: includes/appearance.php:209
 msgid "Custom CSS exceeds the character limit."
 msgstr "CSS-ul personalizat depășește limita de caractere."
+
+msgid "AI assistant"
+msgstr "Asistent AI"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Test mode: show the widget only to administrators"
+msgstr "Mod de test: afișează widgetul doar administratorilor"
+
+msgid "Keep the widget enabled and open the website while signed in as an administrator. Test chats appear in the inbox and are excluded from notifications and reports. Clear any external page cache after changing this setting."
+msgstr "Lasă widgetul activ și deschide site-ul după autentificarea ca administrator. Conversațiile de test apar în lista de conversații și sunt excluse din notificări și rapoarte. Golește memoria cache externă a paginilor după schimbarea setării."
+
+msgid "With a Groq API key, the assistant sends automatic replies in test chats. Use sample questions without personal data."
+msgstr "Cu o cheie API Groq, asistentul răspunde automat în conversațiile de test. Folosește întrebări de probă fără date personale."
+
+msgid "Groq API key"
+msgstr "Cheie API Groq"
+
+msgid "Remove saved API key"
+msgstr "Șterge cheia API salvată"
+
+msgid "Approved answers and store policies"
+msgstr "Răspunsuri aprobate și politici ale magazinului"
+
+msgid "Save assistant settings"
+msgstr "Salvează setările asistentului"
+
+msgid "Enter a valid Groq API key."
+msgstr "Introdu o cheie API Groq validă."
+
+msgid "Assistant settings saved."
+msgstr "Setările asistentului au fost salvate."
+
+msgid "The AI assistant could not reply. Check the Groq key and quota in the plugin settings."
+msgstr "Asistentul AI nu a putut răspunde. Verifică cheia Groq și cota în setările modulului."
+
+msgid "I could not find a confirmed answer. Please ask a member of the support team."
+msgstr "Nu am găsit un răspuns confirmat. Te rog să contactezi echipa de asistență."
+
+msgid "Questions and answers"
+msgstr "Întrebări și răspunsuri"
+
+msgid "Question and answer"
+msgstr "Întrebare și răspuns"
+
+msgid "Knowledge base"
+msgstr "Bază de cunoștințe"
+
+msgid "Add a question"
+msgstr "Adaugă o întrebare"
+
+msgid "Add a question and answer"
+msgstr "Adaugă o întrebare și un răspuns"
+
+msgid "Edit question and answer"
+msgstr "Editează întrebarea și răspunsul"
+
+msgid "Enter the question"
+msgstr "Introdu întrebarea"
+
+msgid "Question"
+msgstr "Întrebare"
+
+msgid "Answer"
+msgstr "Răspuns"
+
+msgid "Knowledge sources"
+msgstr "Pagini sursă"
+
+msgid "Open the knowledge base"
+msgstr "Deschide baza de cunoștințe"
+
+msgid "Knowledge base updated."
+msgstr "Baza de cunoștințe a fost actualizată."
+
+msgid "Choose public pages the assistant can use as references. It reads the current text when answering."
+msgstr "Alege paginile publice pe care asistentul le poate folosi ca referințe. Când răspunde, acesta citește textul actual."
+
+msgid "All eligible pages"
+msgstr "Pagini eligibile"
+
+msgid "Selected pages"
+msgstr "Pagini selectate"
+
+msgid "Search pages"
+msgstr "Caută pagini"
+
+msgid "Source status"
+msgstr "Starea sursei"
+
+msgid "No pages found."
+msgstr "Nu s-au găsit pagini."
+
+msgid "General store policies"
+msgstr "Politicile generale ale magazinului"
+
+msgid "Save policies"
+msgstr "Salvează politicile"
+
+msgid "Remove from sources"
+msgstr "Elimină din surse"
+
+msgid "Use as a source"
+msgstr "Folosește ca sursă"
+
+msgid "Selected"
+msgstr "Selectată"
+
+msgid "Unavailable for answers"
+msgstr "Indisponibilă pentru răspunsuri"
+
+msgid "Choose a published page without password protection."
+msgstr "Alege o pagină publicată, fără protecție prin parolă."

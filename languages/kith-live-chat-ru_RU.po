@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.18\n"
+"Project-Id-Version: Kith Live Chat 0.4.19\n"
 "Language: ru_RU\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -914,3 +914,117 @@ msgstr ""
 #: includes/appearance.php:209
 msgid "Custom CSS exceeds the character limit."
 msgstr "Свой CSS превышает допустимое количество символов."
+
+msgid "AI assistant"
+msgstr "ИИ-помощник"
+
+msgid "Test"
+msgstr "Тест"
+
+msgid "Test mode: show the widget only to administrators"
+msgstr "Тестовый режим: показывать виджет только администраторам"
+
+msgid "Keep the widget enabled and open the website while signed in as an administrator. Test chats appear in the inbox and are excluded from notifications and reports. Clear any external page cache after changing this setting."
+msgstr "Оставьте виджет включённым и откройте сайт под учётной записью администратора. Тестовые чаты видны в списке диалогов и исключены из уведомлений и отчётов. После изменения настройки очистите внешний кеш страниц, если он используется."
+
+msgid "With a Groq API key, the assistant sends automatic replies in test chats. Use sample questions without personal data."
+msgstr "С ключом Groq помощник автоматически отвечает в тестовых чатах. Используйте примеры вопросов без персональных данных."
+
+msgid "Groq API key"
+msgstr "Ключ API Groq"
+
+msgid "Remove saved API key"
+msgstr "Удалить сохранённый ключ API"
+
+msgid "Approved answers and store policies"
+msgstr "Утверждённые ответы и правила магазина"
+
+msgid "Save assistant settings"
+msgstr "Сохранить настройки помощника"
+
+msgid "Enter a valid Groq API key."
+msgstr "Введите корректный ключ API Groq."
+
+msgid "Assistant settings saved."
+msgstr "Настройки помощника сохранены."
+
+msgid "The AI assistant could not reply. Check the Groq key and quota in the plugin settings."
+msgstr "ИИ-помощник не смог ответить. Проверьте ключ Groq и квоту в настройках плагина."
+
+msgid "I could not find a confirmed answer. Please ask a member of the support team."
+msgstr "Я не нашёл подтверждённого ответа. Обратитесь к оператору поддержки."
+
+msgid "Questions and answers"
+msgstr "Вопросы и ответы"
+
+msgid "Question and answer"
+msgstr "Вопрос и ответ"
+
+msgid "Knowledge base"
+msgstr "База знаний"
+
+msgid "Add a question"
+msgstr "Добавить вопрос"
+
+msgid "Add a question and answer"
+msgstr "Добавить вопрос и ответ"
+
+msgid "Edit question and answer"
+msgstr "Редактировать вопрос и ответ"
+
+msgid "Enter the question"
+msgstr "Введите вопрос"
+
+msgid "Question"
+msgstr "Вопрос"
+
+msgid "Answer"
+msgstr "Ответ"
+
+msgid "Knowledge sources"
+msgstr "Страницы-источники"
+
+msgid "Open the knowledge base"
+msgstr "Открыть базу знаний"
+
+msgid "Knowledge base updated."
+msgstr "База знаний обновлена."
+
+msgid "Choose public pages the assistant can use as references. It reads the current text when answering."
+msgstr "Выберите публичные страницы, на которые может опираться помощник. При ответе он читает актуальный текст."
+
+msgid "All eligible pages"
+msgstr "Доступные страницы"
+
+msgid "Selected pages"
+msgstr "Выбранные страницы"
+
+msgid "Search pages"
+msgstr "Поиск по страницам"
+
+msgid "Source status"
+msgstr "Использование в базе"
+
+msgid "No pages found."
+msgstr "Страницы не найдены."
+
+msgid "General store policies"
+msgstr "Общие правила магазина"
+
+msgid "Save policies"
+msgstr "Сохранить правила"
+
+msgid "Remove from sources"
+msgstr "Убрать из источников"
+
+msgid "Use as a source"
+msgstr "Добавить в источники"
+
+msgid "Selected"
+msgstr "Добавлена"
+
+msgid "Unavailable for answers"
+msgstr "Недоступна для ответов"
+
+msgid "Choose a published page without password protection."
+msgstr "Выберите опубликованную страницу без защиты паролем."

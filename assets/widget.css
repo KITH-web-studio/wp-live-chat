@@ -184,6 +184,14 @@
     font-variant-numeric: tabular-nums;
 }
 
+.kith-assistant-author {
+    display: block;
+    margin-block-end: 4px;
+    color: var(--kith-muted);
+    font-size: 11px;
+    font-weight: 650;
+}
+
 .kith-outgoing-spinner {
     box-sizing: border-box;
     inline-size: 11px;

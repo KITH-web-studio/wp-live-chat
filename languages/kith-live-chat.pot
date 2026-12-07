@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Kith Live Chat plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.18\n"
+"Project-Id-Version: Kith Live Chat 0.4.19\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/kith-live-chat\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -917,4 +917,118 @@ msgstr ""
 
 #: includes/appearance.php:209
 msgid "Custom CSS exceeds the character limit."
+msgstr ""
+
+msgid "AI assistant"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "Test mode: show the widget only to administrators"
+msgstr ""
+
+msgid "Keep the widget enabled and open the website while signed in as an administrator. Test chats appear in the inbox and are excluded from notifications and reports. Clear any external page cache after changing this setting."
+msgstr ""
+
+msgid "With a Groq API key, the assistant sends automatic replies in test chats. Use sample questions without personal data."
+msgstr ""
+
+msgid "Groq API key"
+msgstr ""
+
+msgid "Remove saved API key"
+msgstr ""
+
+msgid "Approved answers and store policies"
+msgstr ""
+
+msgid "Save assistant settings"
+msgstr ""
+
+msgid "Enter a valid Groq API key."
+msgstr ""
+
+msgid "Assistant settings saved."
+msgstr ""
+
+msgid "The AI assistant could not reply. Check the Groq key and quota in the plugin settings."
+msgstr ""
+
+msgid "I could not find a confirmed answer. Please ask a member of the support team."
+msgstr ""
+
+msgid "Questions and answers"
+msgstr ""
+
+msgid "Question and answer"
+msgstr ""
+
+msgid "Knowledge base"
+msgstr ""
+
+msgid "Add a question"
+msgstr ""
+
+msgid "Add a question and answer"
+msgstr ""
+
+msgid "Edit question and answer"
+msgstr ""
+
+msgid "Enter the question"
+msgstr ""
+
+msgid "Question"
+msgstr ""
+
+msgid "Answer"
+msgstr ""
+
+msgid "Knowledge sources"
+msgstr ""
+
+msgid "Open the knowledge base"
+msgstr ""
+
+msgid "Knowledge base updated."
+msgstr ""
+
+msgid "Choose public pages the assistant can use as references. It reads the current text when answering."
+msgstr ""
+
+msgid "All eligible pages"
+msgstr ""
+
+msgid "Selected pages"
+msgstr ""
+
+msgid "Search pages"
+msgstr ""
+
+msgid "Source status"
+msgstr ""
+
+msgid "No pages found."
+msgstr ""
+
+msgid "General store policies"
+msgstr ""
+
+msgid "Save policies"
+msgstr ""
+
+msgid "Remove from sources"
+msgstr ""
+
+msgid "Use as a source"
+msgstr ""
+
+msgid "Selected"
+msgstr ""
+
+msgid "Unavailable for answers"
+msgstr ""
+
+msgid "Choose a published page without password protection."
 msgstr ""

@@ -39,7 +39,9 @@ window.KithChat.mountWidget = (widget) => {
     let feedbackRound = null;
     let submittingFeedback = false;
     let hoursTimer;
-    const emailToken = new URLSearchParams(window.location.hash.slice(1)).get('kith-chat');
+    const emailToken = window.KithChatConfig.testMode
+        ? null
+        : new URLSearchParams(window.location.hash.slice(1)).get('kith-chat');
     let previousSession = null;
 
     if (emailTokenPattern.test(emailToken || '')) {
