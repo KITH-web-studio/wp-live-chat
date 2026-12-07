@@ -121,6 +121,53 @@ final class AssistantCatalog
         return $categories;
     }
 
+    public static function samples(array $categories): array
+    {
+        $category_ids = array_slice(array_keys($categories), 0, 32);
+        if (!$category_ids) {
+            return [];
+        }
+        $cache_key = 'kith_chat_catalog_sample_' . md5(implode(',', $category_ids));
+        $ids = get_transient($cache_key);
+        if (!is_array($ids)) {
+            $ids = [];
+            foreach ($category_ids as $category) {
+                $group = wc_get_products(self::query_args(1) + ['product_category_id' => [$category]]);
+                if ($group) {
+                    $ids[] = (int) $group[0];
+                }
+            }
+            $ids = array_unique($ids);
+            set_transient($cache_key, $ids, 15 * MINUTE_IN_SECONDS);
+        }
+        $samples = [];
+        foreach ($ids as $id) {
+            $card = self::card($id, ['exclude_category_ids' => [], 'max_price' => null]);
+            if (is_array($card)) {
+                $card['description'] = mb_substr($card['description'], 0, 95);
+                $card['facets'] = mb_substr($card['facets'], 0, 100);
+                $samples[$id] = $card;
+            }
+        }
+        return $samples;
+    }
+
+    public static function categories_for_purpose(array $categories, string $purpose): array
+    {
+        $stem = mb_strlen($purpose) > 5 ? mb_substr($purpose, 0, -1) : $purpose;
+        if ($stem === '') {
+            return [];
+        }
+        $matches = [];
+        foreach ($categories as $id => $category) {
+            $term = get_term($id, 'product_cat');
+            if ($term instanceof \WP_Term && mb_stripos(self::plain($term->description), $stem) !== false) {
+                $matches[] = $id;
+            }
+        }
+        return array_slice($matches, 0, 3);
+    }
+
     public static function candidates(array $plan, array $categories, array &$diagnostic): array
     {
         $groups = [];
@@ -140,7 +187,10 @@ final class AssistantCatalog
         }
         $category_set = array_fill_keys($ranked, true);
         $text_in_categories = array_filter($lexical, static fn(int $id): bool => isset($category_set[$id]));
-        $ids = array_unique(array_merge(array_slice($text_in_categories, 0, 8), array_slice($lexical, 0, 8), $ranked, $lexical));
+        $strict = !empty($plan['strict_categories']);
+        $ids = $strict
+            ? array_unique(array_merge($text_in_categories, $ranked))
+            : array_unique(array_merge(array_slice($text_in_categories, 0, 8), array_slice($lexical, 0, 8), $ranked, $lexical));
         if (!$ids && $plan['broad']) {
             $ids = wc_get_products(self::query_args(18));
         }
