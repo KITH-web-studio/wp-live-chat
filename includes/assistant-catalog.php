@@ -123,7 +123,7 @@ final class AssistantCatalog
 
     public static function samples(array $categories): array
     {
-        $category_ids = array_slice(array_keys($categories), 0, 32);
+        $category_ids = array_slice(array_keys($categories), 0, 26);
         if (!$category_ids) {
             return [];
         }
@@ -144,9 +144,8 @@ final class AssistantCatalog
         foreach ($ids as $id) {
             $card = self::card($id, ['exclude_category_ids' => [], 'max_price' => null]);
             if (is_array($card)) {
-                $card['description'] = mb_substr($card['description'], 0, 95);
                 $card['facets'] = mb_substr($card['facets'], 0, 100);
-                $samples[$id] = $card;
+                $samples[$id] = array_intersect_key($card, array_flip(['id', 'name', 'facets', 'price', 'availability']));
             }
         }
         return $samples;

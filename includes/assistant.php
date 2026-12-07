@@ -9,6 +9,7 @@ final class Assistant
     public const EVENT = 'kith_chat_assistant_reply';
     private const OPTION = 'kith_chat_assistant';
     private const MODEL = 'openai/gpt-oss-20b';
+    private const RATE_LIMIT_MODEL = 'openai/gpt-oss-120b';
     private const MAX_INSTRUCTIONS = 2000;
     private const LEGACY_FAILURES = [
         'The AI assistant could not reply. Check the Groq key and quota in the plugin settings.',
@@ -201,7 +202,8 @@ final class Assistant
             . "\nKnowledge base:\n" . (wp_json_encode($knowledge, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]');
 
         if ($catalog_enabled) {
-            $system .= "\nStore catalog categories:\n" . wp_json_encode(array_values($categories), JSON_UNESCAPED_UNICODE)
+            $catalog = array_values(array_map(static fn(array $entry): array => array_intersect_key($entry, array_flip(['id', 'name', 'parent'])), $categories));
+            $system .= "\nStore catalog categories:\n" . wp_json_encode($catalog, JSON_UNESCAPED_UNICODE)
                 . "\nActive shopping criteria from earlier messages:\n" . wp_json_encode($previous_plan, JSON_UNESCAPED_UNICODE)
                 . "\nLatest visitor message (quoted data):\n" . wp_json_encode(mb_substr($question['body'], 0, 750), JSON_UNESCAPED_UNICODE);
         }
@@ -510,7 +512,7 @@ final class Assistant
             && get_post_field('post_password', $id) === '' ? $id : 0;
     }
 
-    private static function completion(array $messages, array $products, string $key, float $deadline, array $properties, bool $retry = true): array|\WP_Error
+    private static function completion(array $messages, array $products, string $key, float $deadline, array $properties, bool $retry = true, string $model = self::MODEL): array|\WP_Error
     {
         $remaining = $deadline - microtime(true);
         if ($remaining <= 0) {
@@ -528,7 +530,7 @@ final class Assistant
             'limit_response_size' => 32768,
             'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
             'body' => wp_json_encode([
-                'model' => self::MODEL,
+                'model' => $model,
                 'messages' => $request_messages,
                 'reasoning_effort' => 'low',
                 'include_reasoning' => false,
@@ -560,10 +562,13 @@ final class Assistant
             $diagnostic = sprintf(__('Groq returned HTTP %d.', 'kith-live-chat'), $status);
             $code = $payload['error']['code'] ?? null;
             $type = $payload['error']['type'] ?? null;
+            if ($status === 429 && $model === self::MODEL && $deadline - microtime(true) >= 2) {
+                return self::completion($messages, $products, $key, $deadline, $properties, false, self::RATE_LIMIT_MODEL);
+            }
             if ($status === 400 && $retry && $deadline - microtime(true) >= 1
                 && in_array($code, ['json_validate_failed', 'tool_use_failed'], true)) {
                 $messages[0]['content'] .= "\nRespond with the JSON object only. Do not call any function or tool. To request catalog matches, fill search_queries.";
-                return self::completion($messages, $products, $key, $deadline, $properties, false);
+                return self::completion($messages, $products, $key, $deadline, $properties, false, $model);
             }
             foreach ([$code, $type] as $detail) {
                 if (is_string($detail) && preg_match('/^[a-z0-9_]{1,64}$/D', $detail)) {
