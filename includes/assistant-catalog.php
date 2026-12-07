@@ -166,6 +166,7 @@ final class AssistantCatalog
         }
         $products = array_slice(self::rank($products, $plan['search_queries']), 0, 12, true);
         $diagnostic['categories'] = array_values(array_intersect_key($categories, $groups));
+        $diagnostic['excluded_categories'] = array_values(array_intersect_key($categories, array_fill_keys($plan['exclude_category_ids'], true)));
         $diagnostic['candidates'] = array_values(array_map(static fn(array $product): array => array_intersect_key($product, array_flip(['id', 'name', 'price'])), $products));
         return $products;
     }
@@ -224,6 +225,9 @@ final class AssistantCatalog
         }
         $price = self::price($product);
         if ($plan !== null) {
+            if (array_intersect($plan['exclude_category_ids'], $product->get_category_ids())) {
+                return 'excluded_category';
+            }
             if ($product->get_stock_status() !== 'instock' || !$product->is_purchasable()) {
                 return 'out_of_stock';
             }

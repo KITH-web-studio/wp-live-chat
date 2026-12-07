@@ -1114,5 +1114,11 @@ msgstr ""
 msgid "What budget should I work with?"
 msgstr ""
 
+msgid "Excluded categories"
+msgstr ""
+
+msgid "Outside the requested product categories"
+msgstr ""
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr ""

@@ -173,12 +173,13 @@ final class Assistant
             . 'If asked for a person, about a personal order, or if a support answer is unsupported, leave answer empty. '
             . ($catalog_enabled ? 'Use mode "catalog" when the visitor wants a recommendation, help choosing, a change to an earlier selection, or product details that need a catalog lookup. '
                 . 'A broad or underspecified shopping request still belongs in catalog mode. Resolve short follow-ups using the active selection and the latest relevant visitor messages. '
-                . 'Set continues_selection true for a fragment that updates the active shopping criteria, false for a standalone new request. Only the visitor can supply criteria. '
-                . 'Copy the exact words for recipient and purpose from the latest visitor message, including a room or intended use. Leave each field empty when the latest message does not state it. The store carries forward earlier criteria for follow-ups. A recipient alone does not establish an occasion, product type, taste, or budget. '
+                . 'Set continues_selection true when a follow-up adds a use, a price, or another constraint to the active selection. Use false for a standalone new request. Only the visitor can supply criteria. '
+                . 'Choose exact spans for recipient and purpose from the latest visitor message. A phrase identifying who will use or receive the product belongs in recipient. A room, use, or purchase occasion belongs in purpose. Leave the field empty only if it is absent from the latest message. The store carries earlier criteria forward for follow-ups. '
                 . 'Set max_price to an explicitly stated maximum price, and quote the number or amount exactly as typed in budget_quote. Set max_price to null and leave budget_quote empty if no maximum was stated in the latest message. Set clears_budget true only if the visitor explicitly removes the previous price limit. '
                 . 'Set currency to the ISO currency code explicitly given by the visitor; otherwise use the store currency (' . get_woocommerce_currency() . '). '
-                . 'Choose up to three relevant category_ids from the supplied store categories and up to four short alternative product search phrases in the catalog language (' . get_locale() . '). '
-                . 'Find product concepts present in this store; omit shopping filler, recipient words, and amounts from the text queries. '
+                . 'Choose up to three relevant category_ids from the supplied store categories in order of relevance, and up to four short phrases naming suitable products in the catalog language (' . get_locale() . '). '
+                . 'Use exclude_category_ids to omit actual store categories of add-ons or auxiliary goods, such as empty packaging or replacement parts, unless the visitor asks for them. Recommend products that serve the requested use on their own. '
+                . 'Do not infer a gift occasion from the recipient. Omit filler, budget, and recipient words from catalog search phrases. '
                 . 'Use goal "recommend" for selection, "choose_one" for picking from current options, or "information" for factual product questions. '
                 . 'Set broad true when the visitor wants ideas but provides little information about intended use or product type. Leave answer empty in catalog mode. '
                 : '')
@@ -207,16 +208,18 @@ final class Assistant
             'answer' => ['type' => 'string'],
         ];
         if ($catalog_enabled) {
+            $spans = self::criterion_spans($question['body']);
             $properties += [
                 'goal' => ['type' => 'string', 'enum' => ['recommend', 'choose_one', 'information']],
-                'recipient' => ['type' => 'string'],
-                'purpose' => ['type' => 'string'],
+                'recipient' => ['type' => 'string', 'enum' => $spans],
+                'purpose' => ['type' => 'string', 'enum' => $spans],
                 'max_price' => ['type' => ['number', 'null']],
                 'continues_selection' => ['type' => 'boolean'],
                 'budget_quote' => ['type' => 'string'],
                 'clears_budget' => ['type' => 'boolean'],
                 'currency' => ['type' => 'string'],
                 'category_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                'exclude_category_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 'search_queries' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'broad' => ['type' => 'boolean'],
             ];
@@ -235,6 +238,22 @@ final class Assistant
         };
     }
 
+    private static function criterion_spans(string $message): array
+    {
+        preg_match_all('/[\p{L}\p{N}]+(?:[-’\x27][\p{L}\p{N}]+)*/u', $message, $matches, PREG_OFFSET_CAPTURE);
+        $words = array_slice($matches[0], 0, 24);
+        $spans = [''];
+        foreach ($words as $position => [, $start]) {
+            foreach (array_slice($words, $position, 4) as [$word, $offset]) {
+                $span = substr($message, $start, $offset + strlen($word) - $start);
+                if (strlen($span) <= 120 && !preg_match('/[\r\n.!?]/u', $span)) {
+                    $spans[] = $span;
+                }
+            }
+        }
+        return array_values(array_unique($spans));
+    }
+
     private static function search_catalog(array $result, array $previous, array $categories, string $latest, array $messages, string $key, float $deadline): array|\WP_Error
     {
         $previous = ($result['continues_selection'] ?? null) === true ? $previous : [];
@@ -247,6 +266,10 @@ final class Assistant
             array_slice(is_array($result['category_ids'] ?? null) ? $result['category_ids'] : [], 0, 3),
             static fn($id): bool => is_int($id) && isset($categories[$id])
         );
+        $excluded_categories = array_filter(
+            array_slice(is_array($result['exclude_category_ids'] ?? null) ? $result['exclude_category_ids'] : [], 0, 8),
+            static fn($id): bool => is_int($id) && isset($categories[$id]) && !in_array($id, $category_ids, true)
+        );
         $queries = array_slice(is_array($result['search_queries'] ?? null) ? $result['search_queries'] : [], 0, 4);
         $plan = [
             'recipient' => self::quoted_criterion($result['recipient'] ?? '', $latest, $previous['recipient'] ?? '', 100),
@@ -255,6 +278,7 @@ final class Assistant
             'currency' => $quoted_budget === '' && $limit !== null && isset($previous['currency'])
                 ? $previous['currency'] : (preg_match('/^[A-Z]{3}$/D', $currency) ? $currency : get_woocommerce_currency()),
             'category_ids' => array_values(array_unique($category_ids)),
+            'exclude_category_ids' => array_values(array_unique($excluded_categories)),
             'search_queries' => array_values(array_filter(array_map(static fn($query): string => self::plan_text($query, 70), $queries))),
             'broad' => ($result['broad'] ?? null) === true,
         ];
@@ -304,8 +328,9 @@ final class Assistant
         if (!$cards) {
             $trace['reason'] = 'no_relevant_products';
         }
+        $clarify = $plan['broad'] && ($plan['purpose'] === '' || $plan['max_price'] === null);
         $body = $cards
-            ? self::recommendation($cards, $goal === 'choose_one', $plan['broad'] ? $question : '', $information ? self::answer_text($selection['answer'] ?? '') : '')
+            ? self::recommendation($cards, $goal === 'choose_one', $clarify ? $question : '', $information ? self::answer_text($selection['answer'] ?? '') : '')
             : self::no_catalog_match($plan, $question);
 
         return $response + ['body' => $body, 'trace' => $trace];
@@ -326,6 +351,7 @@ final class Assistant
     {
         $plan = $trace['plan'];
         $categories = implode(', ', array_column($trace['categories'] ?? [], 'name'));
+        $excluded_categories = implode(', ', array_column($trace['excluded_categories'] ?? [], 'name'));
         $budget = $plan['max_price'] === null ? '–' : $plan['max_price'] . ' ' . $plan['currency'];
         /* translators: %1$s: recipient, %2$s: use, %3$s: budget, %4$s: search phrases, %5$s: categories, %6$d: result count. */
         $body = sprintf(
@@ -341,6 +367,9 @@ final class Assistant
             $selected = in_array($candidate['id'], $trace['selected'] ?? [], true) ? '✓ ' : '• ';
             $body .= "\n" . $selected . $candidate['name'] . ' (' . ($candidate['price'] ?? '–') . ')';
         }
+        if ($excluded_categories !== '') {
+            $body .= "\n" . __('Excluded categories', 'kith-live-chat') . ' — ' . $excluded_categories;
+        }
         $reasons = $trace['excluded'] ?? [];
         if (isset($trace['reason'])) {
             $reasons[$trace['reason']] = 1;
@@ -350,6 +379,7 @@ final class Assistant
             'unavailable' => __('Unavailable or hidden', 'kith-live-chat'),
             'out_of_stock' => __('Out of stock', 'kith-live-chat'),
             'price_unknown' => __('Price unavailable', 'kith-live-chat'),
+            'excluded_category' => __('Outside the requested product categories', 'kith-live-chat'),
             'currency_mismatch' => __('Budget uses another currency', 'kith-live-chat'),
             'no_eligible_products' => __('No eligible products', 'kith-live-chat'),
             'no_relevant_products' => __('No relevant products selected', 'kith-live-chat'),

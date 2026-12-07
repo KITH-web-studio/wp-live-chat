@@ -1110,5 +1110,11 @@ msgstr "Asistentul nu a selectat produse relevante"
 msgid "What budget should I work with?"
 msgstr "Ce buget ai în vedere?"
 
+msgid "Excluded categories"
+msgstr "Categorii excluse"
+
+msgid "Outside the requested product categories"
+msgstr "În afara categoriilor solicitate"
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, răspunsurile folosesc limba celui mai recent mesaj al vizitatorului."
