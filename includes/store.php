@@ -575,9 +575,13 @@ final class Store
             $row['created'] = str_replace(' ', 'T', $row['created']) . 'Z';
             if ($row['source'] === 'contact') {
                 $row['contact'] = ['name' => $row['contact_name'], 'email' => $row['contact_email']];
-            } elseif (!$staff && !in_array($row['source'], ['visitor', 'ai'], true)) {
-                $row['source'] = 'operator';
-                $row['author'] = '';
+            } elseif (!$staff) {
+                if ($row['source'] === 'ai') {
+                    $row['body'] = Assistant::visitor_text($row['body']);
+                } elseif ($row['source'] !== 'visitor') {
+                    $row['source'] = 'operator';
+                    $row['author'] = '';
+                }
             }
             if ($row['quote_id']) {
                 $row['quote'] = [

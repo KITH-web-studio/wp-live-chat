@@ -201,6 +201,116 @@
         return { reset, isBusy: () => busy };
     }
 
+    function linkParts(value) {
+        let url = value.replace(/[.,;!?…]+$/u, '');
+        const unbalanced = (opener, closer) => url.split(closer).length > url.split(opener).length;
+        while ((url.endsWith(')') && unbalanced('(', ')')) || (url.endsWith(']') && unbalanced('[', ']'))) {
+            url = url.slice(0, -1).replace(/[.,;!?…]+$/u, '');
+        }
+        return [url, value.slice(url.length)];
+    }
+
+    function messageLink(value, label, action = false) {
+        let url;
+        try {
+            url = new URL(value);
+        } catch {
+            return null;
+        }
+        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
+        const link = document.createElement('a');
+        link.className = action ? 'kith-message-action' : 'kith-message-link';
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = label || (url.pathname.split('/').includes('product') ? strings.openProduct : strings.openLink) || url.hostname;
+        return link;
+    }
+
+    function appendInline(parent, text, formatted = false) {
+        const pattern = formatted
+            ? /\[([^\]\n]+)\]\((https?:\/\/[^\s<>()]+(?:\([^\s<>()]*\)[^\s<>()]*)*)\)|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>"\x27]+)/gi
+            : /(https?:\/\/[^\s<>"\x27]+)/gi;
+        let end = 0;
+        for (const match of text.matchAll(pattern)) {
+            const [token, label, destination, bold, raw] = match;
+            parent.append(text.slice(end, match.index));
+            if (bold) {
+                const strong = document.createElement('strong');
+                appendInline(strong, bold);
+                parent.append(strong);
+            } else if (destination) {
+                parent.append(messageLink(destination, label) || token);
+            } else {
+                const [url, punctuation] = linkParts(formatted ? raw : label);
+                parent.append(messageLink(url, url) || url, punctuation);
+            }
+            end = match.index + token.length;
+        }
+        parent.append(text.slice(end));
+    }
+
+    function standaloneLink(line) {
+        const source = line.match(/^(?:джерело|посилання|источник|ссылка|source|link|surs[ăa])\s*:\s*/iu);
+        const text = source ? line.slice(source[0].length) : line;
+        const named = text.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s<>()]+(?:\([^\s<>()]*\)[^\s<>()]*)*)\)$/i);
+        if (named) return messageLink(named[2], named[1], true);
+        if (/^https?:\/\/[^\s<>"\x27]+$/i.test(text)) {
+            return messageLink(linkParts(text)[0], source ? strings.openSource : '', true);
+        }
+        return null;
+    }
+
+    function formatMessage(body, formatted) {
+        const content = document.createElement(formatted ? 'div' : 'p');
+        content.className = formatted ? 'kith-message-text kith-message-formatted' : 'kith-message-text';
+        if (!formatted) {
+            appendInline(content, body);
+            return content;
+        }
+
+        const lines = body.replace(/\r\n?/g, '\n')
+            .replace(/([.!?])[ \t]+(?=https?:\/\/[^\s]+\s*$)/i, '$1\n').split('\n');
+        let paragraph;
+        let list;
+        for (const line of lines) {
+            const text = line.trim();
+            if (text === '') {
+                paragraph = list = null;
+                continue;
+            }
+            const action = standaloneLink(text);
+            if (action) {
+                content.append(action);
+                paragraph = list = null;
+                continue;
+            }
+            const item = text.match(/^(?:[-*+]|(\d{1,3})[.)])\s+(.+)$/u);
+            if (item) {
+                const type = item[1] ? 'ol' : 'ul';
+                if (list?.localName !== type) {
+                    list = document.createElement(type);
+                    if (item[1] && Number(item[1]) > 1) list.start = Number(item[1]);
+                    content.append(list);
+                }
+                const entry = document.createElement('li');
+                appendInline(entry, item[2], true);
+                list.append(entry);
+                paragraph = null;
+                continue;
+            }
+            list = null;
+            if (paragraph) {
+                paragraph.append('\n');
+            } else {
+                paragraph = document.createElement('p');
+                content.append(paragraph);
+            }
+            appendInline(paragraph, text, true);
+        }
+        return content;
+    }
+
     function makeMessage(message, own, attachments, visitorView = false) {
         const node = document.createElement('article');
         node.className = own ? 'kith-message kith-message-own' : 'kith-message';
@@ -251,12 +361,7 @@
             content.append(quote);
         }
         if (message.contact) content.append(makeContactSummary(message.contact));
-        if (message.body) {
-            const text = document.createElement('p');
-            text.className = 'kith-message-text';
-            text.textContent = message.body;
-            content.append(text);
-        }
+        if (message.body) content.append(formatMessage(message.body, message.source === 'ai'));
         if (message.file_name && Object.hasOwn(imageExtensions, message.file_mime)) {
             content.append(attachments.images.thumbnail(message));
         } else if (message.file_name) {

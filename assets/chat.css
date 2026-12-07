@@ -107,6 +107,47 @@
 .kith-byline span { font-weight: 650; }
 .kith-byline time { font-variant-numeric: tabular-nums; }
 .kith-message-text { white-space: pre-wrap; }
+.kith .kith-message-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+}
+
+.kith-message-formatted {
+    display: grid;
+    gap: .45em;
+    white-space: normal;
+}
+
+.kith-message-formatted p, .kith-message-formatted li { white-space: pre-line; }
+.kith .kith-message-formatted :is(ul, ol) { margin: 0; padding-inline-start: 1.3em; }
+.kith-message-formatted ul { list-style: disc outside; }
+.kith-message-formatted ol { list-style: decimal outside; }
+.kith-message-formatted li + li { margin-block-start: .2em; }
+
+.kith .kith-message-action {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-block-size: 36px;
+    max-inline-size: 100%;
+    padding: .3em .72em;
+    border: 1px solid var(--kith-line);
+    border-radius: 8px;
+    background: var(--kith-surface);
+    color: var(--kith-ink);
+    font-size: .9em;
+    font-weight: 650;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.kith .kith-message-action:hover { text-decoration: underline; }
+@media (pointer: coarse) {
+    .kith .kith-message-action { min-block-size: 44px; }
+}
+
 .kith .kith-contact-summary-title { font-weight: 650; }
 .kith-contact-summary dl { display: grid; gap: .35rem; margin: .4rem 0 0; }
 .kith-contact-summary dt { font-size: .8em; font-weight: 600; }

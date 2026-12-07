@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Kith Live Chat plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.20\n"
+"Project-Id-Version: Kith Live Chat 0.4.21\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/kith-live-chat\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1031,4 +1031,25 @@ msgid "Unavailable for answers"
 msgstr ""
 
 msgid "Choose a published page without password protection."
+msgstr ""
+
+msgid "View product"
+msgstr ""
+
+msgid "Open source page"
+msgstr ""
+
+msgid "Open link"
+msgstr ""
+
+msgid "I couldn’t answer right now. Please try again in a moment."
+msgstr ""
+
+msgid "Could not connect to Groq."
+msgstr ""
+
+msgid "Groq returned HTTP %d."
+msgstr ""
+
+msgid "Groq returned an unreadable answer."
 msgstr ""

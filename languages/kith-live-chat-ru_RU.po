@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.20\n"
+"Project-Id-Version: Kith Live Chat 0.4.21\n"
 "Language: ru_RU\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1028,3 +1028,24 @@ msgstr "Недоступна для ответов"
 
 msgid "Choose a published page without password protection."
 msgstr "Выберите опубликованную страницу без защиты паролем."
+
+msgid "View product"
+msgstr "Открыть товар"
+
+msgid "Open source page"
+msgstr "Открыть источник"
+
+msgid "Open link"
+msgstr "Открыть ссылку"
+
+msgid "I couldn’t answer right now. Please try again in a moment."
+msgstr "Сейчас не удалось ответить. Попробуйте ещё раз чуть позже."
+
+msgid "Could not connect to Groq."
+msgstr "Не удалось подключиться к Groq."
+
+msgid "Groq returned HTTP %d."
+msgstr "Groq вернул HTTP %d."
+
+msgid "Groq returned an unreadable answer."
+msgstr "Groq вернул ответ, который не удалось прочитать."

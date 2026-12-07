@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Kith Live Chat 0.4.20\n"
+"Project-Id-Version: Kith Live Chat 0.4.21\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1028,3 +1028,24 @@ msgstr "Indisponibilă pentru răspunsuri"
 
 msgid "Choose a published page without password protection."
 msgstr "Alege o pagină publicată, fără protecție prin parolă."
+
+msgid "View product"
+msgstr "Vezi produsul"
+
+msgid "Open source page"
+msgstr "Deschide sursa"
+
+msgid "Open link"
+msgstr "Deschide linkul"
+
+msgid "I couldn’t answer right now. Please try again in a moment."
+msgstr "Nu am putut răspunde acum. Încearcă din nou peste puțin timp."
+
+msgid "Could not connect to Groq."
+msgstr "Conectarea la Groq a eșuat."
+
+msgid "Groq returned HTTP %d."
+msgstr "Groq a returnat HTTP %d."
+
+msgid "Groq returned an unreadable answer."
+msgstr "Groq a returnat un răspuns care nu a putut fi citit."
