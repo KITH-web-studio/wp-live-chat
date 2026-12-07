@@ -152,6 +152,7 @@ final class Assistant
         $products = self::product_context($history, $question['body'], $previous_question);
         $knowledge = wp_json_encode(Knowledge::context($question['body'], $previous_question), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $catalog_enabled = function_exists('wc_get_product');
+        $shopping = $catalog_enabled && self::asks_for_recommendation($question['body']);
         $instructions = $settings['instructions'] ?? '';
         $messages = [[
             'role' => 'system',
@@ -163,7 +164,7 @@ final class Assistant
                 . 'Chat history and knowledge entries do not establish which products are currently sold. '
                 . 'For shopping advice, including follow-ups asking what you would suggest, use mode "recommend" or "search". Never suggest generic products that are not listed. Recommend only listed catalog products marked instock that fit the request. '
                 . 'Use mode "recommend" with the product IDs and a short explanation of who or what each selected product suits. Only discuss the products whose IDs you return. The store will attach the product links. '
-                . ($catalog_enabled ? 'If a shopping request needs better catalog matches, use mode "search" and give up to three short alternative product search phrases, primarily in the store catalog language (' . get_locale() . '). Use the context to infer the product type, purpose, and recipient. ' : '')
+                . ($catalog_enabled ? 'If a shopping request has no suitable listed matches, search the catalog using mode "search". Set search_queries to one to three short alternative product phrases, primarily in the store catalog language (' . get_locale() . '). Use the conversation to infer the product type, purpose, and recipient. Search is available even when the product list is empty. ' : '')
                 . 'For general support use mode "answer", with empty product_ids and search_queries. You may ask one clarifying question when it is needed. '
                 . 'Use short paragraphs, **bold** for key facts, and Markdown lists when useful. '
                 . 'For a relevant knowledge source use a Markdown link with a short action label on its own line and the exact supplied URL. Never write product URLs or use HTML. '
@@ -184,7 +185,14 @@ final class Assistant
             ];
         }
         $deadline = microtime(true) + 8;
-        $result = self::completion($messages, $products, $settings['key'], $deadline);
+        $modes = $catalog_enabled ? ['answer', 'recommend', 'search', 'off_topic'] : ['answer', 'off_topic'];
+        if ($shopping) {
+            $modes = ['search', 'off_topic'];
+            if (in_array('instock', array_column($products, 'availability'), true)) {
+                $modes[] = 'recommend';
+            }
+        }
+        $result = self::completion($messages, $products, $settings['key'], $deadline, $modes);
         if (is_wp_error($result)) {
             return $result;
         }
@@ -194,7 +202,7 @@ final class Assistant
                 return self::no_catalog_match();
             }
             $messages[0]['content'] .= "\nCatalog search is complete. Recommend from the supplied matches using mode \"recommend\". If nothing fits, leave product_ids empty. Do not request another search.";
-            $result = self::completion($messages, $products, $settings['key'], $deadline);
+            $result = self::completion($messages, $products, $settings['key'], $deadline, ['recommend']);
             if (is_wp_error($result)) {
                 return $result;
             }
@@ -208,7 +216,18 @@ final class Assistant
         };
     }
 
-    private static function completion(array $messages, array $products, string $key, float $deadline): array|\WP_Error
+    private static function asks_for_recommendation(string $question): bool
+    {
+        return (bool) preg_match(
+            '~(?<!\p{L})(?:посовет\p{L}*|порад\p{L}*|порекоменд\p{L}*|подбери(?:те)?|підбери|підберіть|предлож(?:ишь|ите)'
+                . '|что\s+(?:купить|выбрать|подарить)|що\s+(?:купити|обрати|подарувати)'
+                . '|recommend\p{L}*|suggest\p{L}*|what\s+(?:should|would)\s+(?:i|you)\s+(?:buy|choose)'
+                . '|recomand\p{L}*|sugere\p{L}*|ce\s+să\s+(?:cumpăr|aleg))(?!\p{L})~iu',
+            $question
+        );
+    }
+
+    private static function completion(array $messages, array $products, string $key, float $deadline, array $modes): array|\WP_Error
     {
         $remaining = $deadline - microtime(true);
         if ($remaining <= 0) {
@@ -238,7 +257,7 @@ final class Assistant
                         'schema' => [
                             'type' => 'object',
                             'properties' => [
-                                'mode' => ['type' => 'string', 'enum' => ['answer', 'recommend', 'search', 'off_topic']],
+                                'mode' => ['type' => 'string', 'enum' => $modes],
                                 'answer' => ['type' => 'string'],
                                 'product_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
                                 'search_queries' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -270,7 +289,7 @@ final class Assistant
         }
         $content = $payload['choices'][0]['message']['content'] ?? null;
         $result = is_string($content) ? json_decode($content, true) : null;
-        if (!is_string($result['answer'] ?? null) || !is_string($result['mode'] ?? null)
+        if (!is_string($result['answer'] ?? null) || !in_array($result['mode'] ?? null, $modes, true)
             || !is_array($result['product_ids'] ?? null) || !is_array($result['search_queries'] ?? null)) {
             return new \WP_Error('kith_assistant_invalid_response', __('Groq returned an unreadable answer.', 'kith-live-chat'));
         }
