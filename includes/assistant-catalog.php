@@ -125,7 +125,7 @@ final class AssistantCatalog
     {
         $groups = [];
         foreach ($plan['category_ids'] as $category_id) {
-            $groups[$category_id] = wc_get_products(self::query_args(18) + ['product_category_id' => [$category_id]]);
+            $groups[$category_id] = array_map('intval', wc_get_products(self::query_args(18) + ['product_category_id' => [$category_id]]));
         }
         $lexical = self::text_matches($plan['search_queries']);
 
@@ -140,7 +140,7 @@ final class AssistantCatalog
         }
         $category_set = array_fill_keys($ranked, true);
         $text_in_categories = array_filter($lexical, static fn(int $id): bool => isset($category_set[$id]));
-        $ids = array_unique(array_merge($text_in_categories, $ranked, $lexical));
+        $ids = array_unique(array_merge(array_slice($text_in_categories, 0, 8), array_slice($lexical, 0, 8), $ranked, $lexical));
         if (!$ids && $plan['broad']) {
             $ids = wc_get_products(self::query_args(18));
         }
@@ -153,14 +153,67 @@ final class AssistantCatalog
                 $diagnostic['excluded'][$product] = ($diagnostic['excluded'][$product] ?? 0) + 1;
                 continue;
             }
+            foreach ($groups as $category => $group) {
+                if (in_array((int) $id, $group, true)) {
+                    $product['matched_category'] = $category;
+                    break;
+                }
+            }
             $products[$id] = $product;
-            if (count($products) >= 15) {
+            if (count($products) >= 24) {
                 break;
             }
         }
+        $products = array_slice(self::rank($products, $plan['search_queries']), 0, 12, true);
         $diagnostic['categories'] = array_values(array_intersect_key($categories, $groups));
         $diagnostic['candidates'] = array_values(array_map(static fn(array $product): array => array_intersect_key($product, array_flip(['id', 'name', 'price'])), $products));
         return $products;
+    }
+
+    private static function rank(array $products, array $phrases): array
+    {
+        $scores = [];
+        foreach ($products as $id => $product) {
+            $title = mb_strtolower($product['name']);
+            $facets = mb_strtolower($product['facets']);
+            $description = mb_strtolower($product['description']);
+            $best = 0;
+            foreach ($phrases as $position => $phrase) {
+                $phrase = mb_strtolower($phrase);
+                preg_match_all('/[\p{L}\p{N}]{4,}/u', $phrase, $tokens);
+                $score = str_contains($title, $phrase) ? 12 : 0;
+                $words = array_unique($tokens[0]);
+                foreach ($words as $word) {
+                    $score += match (true) {
+                        str_contains($title, $word) => 6,
+                        str_contains($facets, $word) => 4,
+                        str_contains($description, $word) => 1,
+                        default => 0,
+                    } / count($words);
+                }
+                $best = max($best, $score * (1 - 0.12 * $position));
+            }
+            $scores[$id] = $best;
+        }
+        arsort($scores, SORT_NUMERIC);
+        return array_replace($scores, $products);
+    }
+
+    public static function shortlist(array $products, bool $diverse, int $limit): array
+    {
+        if (!$diverse || $limit === 1) {
+            return array_slice(array_keys($products), 0, $limit);
+        }
+        $selected = [];
+        $seen = [];
+        foreach ($products as $id => $product) {
+            $category = $product['matched_category'] ?? 0;
+            if (!isset($seen[$category])) {
+                $selected[] = $id;
+                $seen[$category] = true;
+            }
+        }
+        return array_slice(array_unique(array_merge($selected, array_keys($products))), 0, $limit);
     }
 
     public static function card(int $id, ?array $plan = null): array|string
