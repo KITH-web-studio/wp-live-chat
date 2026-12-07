@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kith Live Chat
  * Description: Live website chat with a WordPress inbox and Telegram forum topics.
- * Version: 0.4.26
+ * Version: 0.4.27
  * Plugin URI: https://github.com/KITH-web-studio/wp-live-chat
  * Update URI: https://github.com/KITH-web-studio/wp-live-chat
  * Requires at least: 6.5
@@ -15,7 +15,7 @@ namespace Kith\LiveChat;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.4.26';
+const VERSION = '0.4.27';
 const FILE = __FILE__;
 const INBOX_CAPABILITY = 'kith_chat_reply';
 const ROUTE = 'kith-live-chat/v1';
@@ -23,6 +23,7 @@ const ROUTE = 'kith-live-chat/v1';
 require_once __DIR__ . '/includes/contacts.php';
 require_once __DIR__ . '/includes/widget-access.php';
 require_once __DIR__ . '/includes/assistant.php';
+require_once __DIR__ . '/includes/assistant-catalog.php';
 require_once __DIR__ . '/includes/knowledge.php';
 require_once __DIR__ . '/includes/knowledge-screen.php';
 require_once __DIR__ . '/includes/page-context.php';
@@ -45,6 +46,8 @@ register_deactivation_hook(FILE, static function (): void {
     wp_clear_scheduled_hook(Outbox::CRON);
     wp_clear_scheduled_hook(Outbox::WAKE);
     wp_unschedule_hook(Assistant::EVENT);
+    wp_clear_scheduled_hook(AssistantCatalog::REBUILD);
+    wp_unschedule_hook(AssistantCatalog::REFRESH);
 });
 
 add_filter('cron_schedules', static function (array $schedules): array {
@@ -65,6 +68,7 @@ add_action(Outbox::WAKE, [Outbox::class, 'work']);
 add_action(Assistant::EVENT, [Assistant::class, 'reply'], 10, 2);
 add_action('rest_api_init', [Rest::class, 'register']);
 WooCommerce::register();
+AssistantCatalog::register();
 Updates::register();
 Screens::register();
 KnowledgeScreen::register();

@@ -1065,5 +1065,47 @@ msgstr "Iată ce am găsit în catalog."
 msgid "I’d start with this one."
 msgstr "Aș începe cu această opțiune."
 
+msgid "I couldn’t confirm a matching product in the catalog."
+msgstr "Nu am găsit un produs potrivit în catalog."
+
+msgid "What would you like to use it for?"
+msgstr "La ce vrei să-l folosești?"
+
+msgid "I couldn’t find a matching product within that budget. Would you like to consider a higher price or change what you’re looking for?"
+msgstr "Nu am găsit un produs potrivit în acest buget. Vrei să vezi opțiuni mai scumpe sau să schimbi criteriile?"
+
+msgid "What is your budget in %s?"
+msgstr "Care este bugetul tău în %s?"
+
+msgid "from %s"
+msgstr "de la %s"
+
+msgid "Catalog search"
+msgstr "Căutare în catalog"
+
+msgid "Recipient: %1$s\nPurpose: %2$s\nBudget: %3$s\nSearch phrases: %4$s\nCategories: %5$s\nCandidates before filtering: %6$d"
+msgstr "Destinatar: %1$s\nScop: %2$s\nBuget: %3$s\nExpresii de căutare: %4$s\nCategorii: %5$s\nOpțiuni înainte de filtrare: %6$d"
+
+msgid "Over budget"
+msgstr "Peste buget"
+
+msgid "Unavailable or hidden"
+msgstr "Indisponibil sau ascuns"
+
+msgid "Out of stock"
+msgstr "Stoc epuizat"
+
+msgid "Price unavailable"
+msgstr "Preț indisponibil"
+
+msgid "Budget uses another currency"
+msgstr "Bugetul folosește altă monedă"
+
+msgid "No eligible products"
+msgstr "Nu există produse eligibile"
+
+msgid "No relevant products selected"
+msgstr "Asistentul nu a selectat produse relevante"
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, răspunsurile folosesc limba celui mai recent mesaj al vizitatorului."

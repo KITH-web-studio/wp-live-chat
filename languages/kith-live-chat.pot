@@ -1069,5 +1069,47 @@ msgstr ""
 msgid "I’d start with this one."
 msgstr ""
 
+msgid "I couldn’t confirm a matching product in the catalog."
+msgstr ""
+
+msgid "What would you like to use it for?"
+msgstr ""
+
+msgid "I couldn’t find a matching product within that budget. Would you like to consider a higher price or change what you’re looking for?"
+msgstr ""
+
+msgid "What is your budget in %s?"
+msgstr ""
+
+msgid "from %s"
+msgstr ""
+
+msgid "Catalog search"
+msgstr ""
+
+msgid "Recipient: %1$s\nPurpose: %2$s\nBudget: %3$s\nSearch phrases: %4$s\nCategories: %5$s\nCandidates before filtering: %6$d"
+msgstr ""
+
+msgid "Over budget"
+msgstr ""
+
+msgid "Unavailable or hidden"
+msgstr ""
+
+msgid "Out of stock"
+msgstr ""
+
+msgid "Price unavailable"
+msgstr ""
+
+msgid "Budget uses another currency"
+msgstr ""
+
+msgid "No eligible products"
+msgstr ""
+
+msgid "No relevant products selected"
+msgstr ""
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr ""

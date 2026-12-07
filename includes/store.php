@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 final class Store
 {
     public const MAX_FILE = 5 * 1024 * 1024;
-    public const SCHEMA_VERSION = '3';
+    public const SCHEMA_VERSION = '4';
     private const CONTACT_EVENT = 'system:contact';
 
     public static function table(string $name): string
@@ -25,6 +25,7 @@ final class Store
         $messages = self::table('messages');
         $files = self::table('files');
         $outbox = self::table('outbox');
+        $catalog = self::table('catalog');
 
         dbDelta([
             "CREATE TABLE $conversations (
@@ -37,6 +38,7 @@ final class Store
                 visitor_email varchar(254) NOT NULL DEFAULT '',
                 visitor_user bigint(20) unsigned NOT NULL DEFAULT 0,
                 visitor_locale varchar(20) NOT NULL DEFAULT '',
+                assistant_context text DEFAULT NULL,
                 feedback_round bigint(20) unsigned NOT NULL DEFAULT 0,
                 feedback varchar(8) NOT NULL DEFAULT '',
                 tg_group varchar(24) DEFAULT NULL,
@@ -93,6 +95,14 @@ final class Store
                 PRIMARY KEY  (id),
                 KEY due (state,available,id),
                 KEY conversation_state (conversation_id,state,id)
+            ) ENGINE=InnoDB $charset;",
+            "CREATE TABLE $catalog (
+                product_id bigint(20) unsigned NOT NULL,
+                title text NOT NULL,
+                facets text NOT NULL,
+                description text NOT NULL,
+                PRIMARY KEY  (product_id),
+                FULLTEXT KEY catalog_text (title,facets,description)
             ) ENGINE=InnoDB $charset;",
         ]);
 
@@ -300,6 +310,9 @@ final class Store
             }
 
             $changes = ['last_message' => $message, 'updated' => $now];
+            if ($source === 'ai' && isset($context['assistant_context'])) {
+                $changes['assistant_context'] = wp_json_encode($context['assistant_context'], JSON_UNESCAPED_UNICODE);
+            }
             if ($source === 'visitor') {
                 $changes['last_visitor'] = $message;
                 if (!$row['visitor_user'] && !empty($context['visitor_user'])) {

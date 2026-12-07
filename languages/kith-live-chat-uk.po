@@ -1065,5 +1065,47 @@ msgstr "Ось що знайшов у каталозі."
 msgid "I’d start with this one."
 msgstr "Я б почав із цього варіанта."
 
+msgid "I couldn’t confirm a matching product in the catalog."
+msgstr "Не вдалося підібрати відповідний товар у каталозі."
+
+msgid "What would you like to use it for?"
+msgstr "Для чого ви хочете його використовувати?"
+
+msgid "I couldn’t find a matching product within that budget. Would you like to consider a higher price or change what you’re looking for?"
+msgstr "У межах цього бюджету я не знайшов підхожого товару. Розглянути дорожчі варіанти чи змінити критерії?"
+
+msgid "What is your budget in %s?"
+msgstr "Який ваш бюджет у %s?"
+
+msgid "from %s"
+msgstr "від %s"
+
+msgid "Catalog search"
+msgstr "Підбір із каталогу"
+
+msgid "Recipient: %1$s\nPurpose: %2$s\nBudget: %3$s\nSearch phrases: %4$s\nCategories: %5$s\nCandidates before filtering: %6$d"
+msgstr "Отримувач: %1$s\nПризначення: %2$s\nБюджет: %3$s\nПошукові фрази: %4$s\nКатегорії: %5$s\nВаріантів до фільтрації: %6$d"
+
+msgid "Over budget"
+msgstr "Понад бюджет"
+
+msgid "Unavailable or hidden"
+msgstr "Недоступний або прихований"
+
+msgid "Out of stock"
+msgstr "Немає в наявності"
+
+msgid "Price unavailable"
+msgstr "Ціна невідома"
+
+msgid "Budget uses another currency"
+msgstr "Бюджет в іншій валюті"
+
+msgid "No eligible products"
+msgstr "Підхожих товарів немає"
+
+msgid "No relevant products selected"
+msgstr "Помічник не вибрав релевантних товарів"
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте мову, тон та інші інструкції для помічника. За замовчуванням помічник відповідає мовою останнього повідомлення відвідувача."

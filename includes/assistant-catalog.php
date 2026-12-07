@@ -1,0 +1,271 @@
+<?php
+
+namespace Kith\LiveChat;
+
+defined('ABSPATH') || exit;
+
+final class AssistantCatalog
+{
+    public const REBUILD = 'kith_chat_catalog_rebuild';
+    public const REFRESH = 'kith_chat_catalog_refresh';
+    private const INDEX_CURSOR = 'kith_chat_catalog_cursor';
+    private const BATCH = 40;
+
+    public static function register(): void
+    {
+        add_action('init', [self::class, 'ensure_index'], 20);
+        add_action(self::REBUILD, [self::class, 'rebuild']);
+        add_action(self::REFRESH, [self::class, 'refresh']);
+        add_action('woocommerce_new_product', [self::class, 'queue_product']);
+        add_action('woocommerce_update_product', [self::class, 'queue_product']);
+        add_action('transition_post_status', static function ($next, $previous, $post): void {
+            if ($next !== $previous && $post->post_type === 'product') {
+                self::queue_product($post->ID);
+            }
+        }, 10, 3);
+        add_action('before_delete_post', static function ($id, $post): void {
+            if ($post->post_type === 'product') {
+                self::queue_product($id);
+            }
+        }, 10, 2);
+        add_action('set_object_terms', static function ($id, $terms, $tt_ids, $taxonomy): void {
+            if (self::indexed_taxonomy($taxonomy) && get_post_type($id) === 'product') {
+                self::queue_product($id);
+            }
+        }, 10, 4);
+        foreach (['edited_term', 'delete_term'] as $event) {
+            add_action($event, static function ($id, $tt_id, $taxonomy): void {
+                if (self::indexed_taxonomy($taxonomy)) {
+                    update_option(self::INDEX_CURSOR, '0', false);
+                    self::ensure_index();
+                }
+            }, 10, 3);
+        }
+    }
+
+    private static function indexed_taxonomy(string $taxonomy): bool
+    {
+        return in_array($taxonomy, ['product_cat', 'product_tag'], true) || str_starts_with($taxonomy, 'pa_');
+    }
+
+    public static function ensure_index(): void
+    {
+        if (function_exists('wc_get_product') && WidgetAccess::testing() && get_option(self::INDEX_CURSOR) !== 'done'
+            && !wp_next_scheduled(self::REBUILD)) {
+            wp_schedule_single_event(time(), self::REBUILD);
+        }
+    }
+
+    public static function queue_product(int $id): void
+    {
+        if ((WidgetAccess::testing() || get_option(self::INDEX_CURSOR) !== false) && !wp_next_scheduled(self::REFRESH, [$id])) {
+            wp_schedule_single_event(time() + 10, self::REFRESH, [$id]);
+        }
+    }
+
+    public static function rebuild(): void
+    {
+        global $wpdb;
+        $cursor = get_option(self::INDEX_CURSOR, '0');
+        if (!function_exists('wc_get_product') || $cursor === 'done') {
+            return;
+        }
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT ID FROM $wpdb->posts WHERE post_type = 'product' AND post_status = 'publish' AND ID > %d ORDER BY ID LIMIT %d",
+            (int) $cursor,
+            self::BATCH
+        ));
+        foreach ($ids as $id) {
+            self::refresh((int) $id);
+        }
+        if (count($ids) < self::BATCH) {
+            update_option(self::INDEX_CURSOR, 'done', false);
+        } else {
+            update_option(self::INDEX_CURSOR, (string) end($ids), false);
+            self::ensure_index();
+        }
+    }
+
+    public static function refresh(int $id): void
+    {
+        if (!function_exists('wc_get_product')) {
+            return;
+        }
+        global $wpdb;
+        $table = Store::table('catalog');
+        $product = self::public_product($id);
+        if (!$product) {
+            $wpdb->delete($table, ['product_id' => $id], ['%d']);
+            return;
+        }
+        $wpdb->replace($table, [
+            'product_id' => $id,
+            'title' => $product->get_name(),
+            'facets' => self::facets($product),
+            'description' => self::description($product),
+        ], ['%d', '%s', '%s', '%s']);
+    }
+
+    public static function categories(): array
+    {
+        $terms = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true, 'number' => 100, 'orderby' => 'count', 'order' => 'DESC']);
+        $categories = [];
+        foreach (is_array($terms) ? $terms : [] as $term) {
+            $categories[(int) $term->term_id] = [
+                'id' => (int) $term->term_id,
+                'name' => $term->name,
+                'about' => mb_substr(self::plain($term->description), 0, 140),
+                'parent' => (int) $term->parent,
+            ];
+        }
+        return $categories;
+    }
+
+    public static function candidates(array $plan, array $categories, array &$diagnostic): array
+    {
+        $groups = [];
+        foreach ($plan['category_ids'] as $category_id) {
+            $groups[$category_id] = wc_get_products(self::query_args(18) + ['product_category_id' => [$category_id]]);
+        }
+        $lexical = self::text_matches($plan['search_queries']);
+
+        // Interleave category samples so a large category does not crowd out other options.
+        $ranked = [];
+        for ($position = 0; $position < 18 && $groups; $position++) {
+            foreach ($groups as $ids) {
+                if (isset($ids[$position])) {
+                    $ranked[] = (int) $ids[$position];
+                }
+            }
+        }
+        $category_set = array_fill_keys($ranked, true);
+        $text_in_categories = array_filter($lexical, static fn(int $id): bool => isset($category_set[$id]));
+        $ids = array_unique(array_merge($text_in_categories, $ranked, $lexical));
+        if (!$ids && $plan['broad']) {
+            $ids = wc_get_products(self::query_args(18));
+        }
+        $diagnostic['found'] = count($ids);
+        $diagnostic['excluded'] = [];
+        $products = [];
+        foreach ($ids as $id) {
+            $product = self::card((int) $id, $plan);
+            if (is_string($product)) {
+                $diagnostic['excluded'][$product] = ($diagnostic['excluded'][$product] ?? 0) + 1;
+                continue;
+            }
+            $products[$id] = $product;
+            if (count($products) >= 15) {
+                break;
+            }
+        }
+        $diagnostic['categories'] = array_values(array_intersect_key($categories, $groups));
+        $diagnostic['candidates'] = array_values(array_map(static fn(array $product): array => array_intersect_key($product, array_flip(['id', 'name', 'price'])), $products));
+        return $products;
+    }
+
+    public static function card(int $id, ?array $plan = null): array|string
+    {
+        $product = self::public_product($id);
+        if (!$product) {
+            return 'unavailable';
+        }
+        $price = self::price($product);
+        if ($plan !== null) {
+            if ($product->get_stock_status() !== 'instock' || !$product->is_purchasable()) {
+                return 'out_of_stock';
+            }
+            if ($product->is_type('variable') && $price === null) {
+                return 'out_of_stock';
+            }
+            if ($plan['max_price'] !== null && ($price === null || round($price, wc_get_price_decimals()) > $plan['max_price'])) {
+                return $price === null ? 'price_unknown' : 'over_budget';
+            }
+        }
+        $url = esc_url_raw($product->get_permalink(), ['https', 'http']);
+        return $url === '' ? 'unavailable' : [
+            'id' => $id,
+            'name' => self::plain($product->get_name()),
+            'url' => $url,
+            'description' => mb_substr(self::description($product), 0, 650),
+            'facets' => mb_substr(self::facets($product), 0, 300),
+            'availability' => $product->get_stock_status(),
+            'price' => $price,
+            'variable' => $product->is_type('variable'),
+        ];
+    }
+
+    private static function price(\WC_Product $product): ?float
+    {
+        if ($product->is_type('variable')) {
+            $prices = $product->get_variation_prices(true)['price'];
+            asort($prices, SORT_NUMERIC);
+            foreach ($prices as $id => $price) {
+                $variation = wc_get_product($id);
+                if ($variation && $variation->get_stock_status() === 'instock' && $variation->is_purchasable()) {
+                    return (float) $price;
+                }
+            }
+            return null;
+        }
+        return $product->get_price() === '' ? null : (float) wc_get_price_to_display($product);
+    }
+
+    private static function public_product(int $id): ?\WC_Product
+    {
+        if (get_post_type($id) !== 'product' || get_post_status($id) !== 'publish' || get_post_field('post_password', $id) !== '') {
+            return null;
+        }
+        $product = wc_get_product($id);
+        return $product && $product->get_catalog_visibility() !== 'hidden' ? $product : null;
+    }
+
+    private static function query_args(int $limit): array
+    {
+        return ['status' => 'publish', 'stock_status' => 'instock', 'return' => 'ids', 'limit' => $limit];
+    }
+
+    public static function text_matches(array $phrases): array
+    {
+        global $wpdb;
+        preg_match_all('/[\p{L}\p{N}]{3,32}/u', mb_strtolower(implode(' ', $phrases)), $tokens);
+        $words = array_slice(array_values(array_unique($tokens[0])), 0, 16);
+        if (!$words) {
+            return [];
+        }
+        $table = Store::table('catalog');
+        $query = implode('* ', $words) . '*';
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT product_id, MATCH(title,facets,description) AGAINST (%s IN BOOLEAN MODE) AS score
+             FROM $table WHERE MATCH(title,facets,description) AGAINST (%s IN BOOLEAN MODE)
+             ORDER BY score DESC, product_id ASC LIMIT 36",
+            $query,
+            $query
+        ));
+        return array_map('intval', $ids);
+    }
+
+    private static function facets(\WC_Product $product): string
+    {
+        $id = $product->get_id();
+        $terms = wp_get_object_terms($id, ['product_cat', 'product_tag'], ['fields' => 'names']);
+        $facets = is_array($terms) ? $terms : [];
+        foreach ($product->get_attributes() as $attribute) {
+            $options = $attribute->is_taxonomy()
+                ? wc_get_product_terms($id, $attribute->get_name(), ['fields' => 'names'])
+                : $attribute->get_options();
+            $facets[] = wc_attribute_label($attribute->get_name(), $product) . ' ' . implode(' ', $options);
+        }
+        return mb_substr(self::plain(implode(' ', $facets)), 0, 2800);
+    }
+
+    private static function description(\WC_Product $product): string
+    {
+        return mb_substr(self::plain($product->get_short_description() . ' ' . $product->get_description()), 0, 4800);
+    }
+
+    private static function plain(string $value): string
+    {
+        $text = html_entity_decode(wp_strip_all_tags(strip_shortcodes($value), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    }
+}
