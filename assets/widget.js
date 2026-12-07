@@ -418,6 +418,12 @@ window.KithChat.mountWidget = (widget) => {
                 spinner.remove();
                 time.hidden = false;
             }
+            if (result.assistant_pending) {
+                chat.request('/visitor/assistant', {
+                    token: session.token,
+                    body: { message: result.message },
+                }).then(() => polling.refresh()).catch(() => {});
+            }
         } catch (failure) {
             node.remove();
             if (failure.data?.contact) showContact(failure.data.contact);

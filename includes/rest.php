@@ -15,6 +15,7 @@ final class Rest
         self::route('/visitor/contact', 'POST', 'visitor_contact', $visitor);
         self::route('/visitor/badge', 'GET', 'visitor_badge', $visitor);
         self::route('/visitor/read', 'POST', 'visitor_read', $visitor);
+        self::route('/visitor/assistant', 'POST', 'visitor_assistant', $visitor);
         self::route('/visitor/feedback', 'POST', 'visitor_feedback', $visitor);
         self::route('/visitor/files/(?P<id>\d+)', 'GET', 'visitor_file', $visitor);
         self::route('/inbox', 'GET', 'inbox', $operator);
@@ -138,6 +139,21 @@ final class Rest
         return is_wp_error($saved) ? $saved : ['feedback' => $saved];
     }
 
+    public static function visitor_assistant(\WP_REST_Request $request): array|\WP_Error
+    {
+        if (!WidgetAccess::testing()) {
+            return self::missing();
+        }
+        $conversation = self::visitor($request);
+        $message = Store::message(self::cursor($request, 'message'));
+        if (!$conversation || !$message || (int) $message['conversation_id'] !== (int) $conversation['id']
+            || $message['source'] !== 'visitor') {
+            return self::missing();
+        }
+        Assistant::reply((int) $conversation['id'], (int) $message['id']);
+        return ['ok' => true];
+    }
+
     public static function visitor_send(\WP_REST_Request $request): array|\WP_Error
     {
         $payload = self::payload($request);
@@ -155,7 +171,11 @@ final class Rest
             if (!$testing) {
                 WooCommerce::remember((int) $conversation['id']);
             }
-            return ['conversation' => (int) $conversation['id'], 'message' => $original];
+            $result = ['conversation' => (int) $conversation['id'], 'message' => $original];
+            if ($testing && Store::assistant_can_reply($conversation, $original)) {
+                $result['assistant_pending'] = Assistant::queue($result['conversation'], $original);
+            }
+            return $result;
         }
         $identity = $conversation ? $conversation['token_hash'] : ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         $bucket = 'kith_' . ($conversation ? 'message_' : 'new_') . substr(hash('sha256', $identity), 0, 32);
@@ -178,7 +198,7 @@ final class Rest
         );
         if (!is_wp_error($result)) {
             if ($testing) {
-                Assistant::queue($result['conversation'], $result['message']);
+                $result['assistant_pending'] = Assistant::queue($result['conversation'], $result['message']);
             } else {
                 WooCommerce::remember($result['conversation']);
             }

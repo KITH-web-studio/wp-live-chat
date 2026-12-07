@@ -117,13 +117,15 @@ final class Knowledge
         ), ARRAY_A) ?: [];
     }
 
-    private static function terms(string $text, int $limit): array
+    public static function terms(string $text, int $limit): array
     {
         preg_match_all('/[\p{L}\p{N}]{3,}/u', mb_strtolower($text), $tokens);
         $terms = array_diff($tokens[0] ?? [], [
             'будь', 'ласка', 'будьласка', 'підкажіть', 'скажіть', 'можна', 'який', 'яка', 'яке', 'які', 'коли', 'скільки', 'мені', 'мене', 'цього', 'цей',
             'пожалуйста', 'подскажите', 'скажите', 'можно', 'когда', 'сколько', 'какой', 'какая', 'какие', 'это', 'меня', 'этот',
+            'для', 'про', 'как', 'порадь', 'порадьте', 'порекомендуй', 'порекомендуйте', 'посоветуй', 'посоветуйте',
             'the', 'what', 'when', 'how', 'please', 'could', 'about', 'this', 'that', 'does', 'can', 'you', 'your',
+            'for', 'recommend', 'suggest',
             'este', 'sunt', 'care', 'cum', 'când', 'cât', 'pentru', 'rog',
         ]);
         $roots = array_map(static fn(string $term): string => mb_strlen($term) > 5 ? mb_substr($term, 0, -2) : $term, $terms);

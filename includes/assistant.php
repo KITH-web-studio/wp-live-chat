@@ -55,11 +55,14 @@ final class Assistant
         return (string) (get_option(self::OPTION, [])['knowledge'] ?? '');
     }
 
-    public static function queue(int $conversation, int $message): void
+    public static function queue(int $conversation, int $message): bool
     {
-        if (!empty(get_option(self::OPTION, [])['key'])) {
-            wp_schedule_single_event(time(), self::EVENT, [$conversation, $message]);
+        if (empty(get_option(self::OPTION, [])['key'])) {
+            return false;
         }
+        // The widget starts the reply immediately. WP-Cron covers interrupted requests.
+        wp_schedule_single_event(time() + 15, self::EVENT, [$conversation, $message]);
+        return true;
     }
 
     public static function reply(int $conversation, int $message): void
@@ -68,26 +71,36 @@ final class Assistant
         if (empty($settings['key']) || !WidgetAccess::testing() || !get_option('kith_chat_widget', '1')) {
             return;
         }
-        $chat = Store::conversation('id', $conversation);
-        if (!$chat || !Store::assistant_can_reply($chat, $message)) {
+        global $wpdb;
+        $lock = 'kith_ai_' . md5(DB_NAME . ':' . $wpdb->prefix . ':' . $conversation . ':' . $message);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)', $lock)) !== 1) {
             return;
         }
 
-        $result = self::generate($chat, $settings, $message);
-        $switched = !empty($chat['visitor_locale']) && switch_to_locale($chat['visitor_locale']);
+        $switched = false;
         try {
+            $chat = Store::conversation('id', $conversation);
+            if (!$chat || !Store::assistant_can_reply($chat, $message)) {
+                return;
+            }
+            $result = self::generate($chat, $settings, $message);
+            $switched = !empty($chat['visitor_locale']) && switch_to_locale($chat['visitor_locale']);
             $body = match (true) {
                 is_wp_error($result) => __('The AI assistant could not reply. Check the Groq key and quota in the plugin settings.', 'kith-live-chat'),
                 $result === '' => __('I could not find a confirmed answer. Please ask a member of the support team.', 'kith-live-chat'),
                 default => $result,
             };
             if (WidgetAccess::testing() && get_option('kith_chat_widget', '1')) {
-                Store::append($conversation, 'ai', 'ai:' . $message, '', $body, null, [], ['assistant_message' => $message]);
+                $saved = Store::append($conversation, 'ai', 'ai:' . $message, '', $body, null, [], ['assistant_message' => $message]);
+                if (!is_wp_error($saved)) {
+                    wp_clear_scheduled_hook(self::EVENT, [$conversation, $message]);
+                }
             }
         } finally {
             if ($switched) {
                 restore_previous_locale();
             }
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
     }
 
@@ -98,7 +111,6 @@ final class Assistant
         if (!$question || $question['source'] !== 'visitor' || $question['file_name'] !== '' || $question['body'] === '') {
             return '';
         }
-        $product = self::product_context($history);
         $previous_question = '';
         foreach (array_reverse(array_slice($history, 0, -1)) as $item) {
             if ($item['source'] === 'visitor' && $item['file_name'] === '' && $item['body'] !== '') {
@@ -106,6 +118,7 @@ final class Assistant
                 break;
             }
         }
+        $product = self::product_context($history, $question['body'], $previous_question);
         $knowledge = wp_json_encode(Knowledge::context($question['body'], $previous_question), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $messages = [[
             'role' => 'system',
@@ -154,38 +167,78 @@ final class Assistant
             : new \WP_Error('kith_assistant_invalid_response');
     }
 
-    private static function product_context(array $history): string
+    private static function product_context(array $history, string $question, string $previous_question): string
     {
         if (!function_exists('wc_get_product')) {
             return '';
         }
-        $products = [];
+        $ids = [];
         foreach (array_reverse($history) as $item) {
             if ($item['page_url'] === '' || ($item['source'] !== 'visitor')) {
                 continue;
             }
             $id = url_to_postid($item['page_url']);
-            if (!$id || isset($products[$id]) || get_post_type($id) !== 'product' || get_post_status($id) !== 'publish'
+            if (!$id || isset($ids[$id]) || get_post_type($id) !== 'product' || get_post_status($id) !== 'publish'
                 || get_post_field('post_password', $id) !== '') {
                 continue;
             }
-            $product = wc_get_product($id);
-            if ($product && $product->get_catalog_visibility() !== 'hidden') {
-                $description = wp_strip_all_tags($product->get_short_description() . ' ' . $product->get_description());
-                $products[$id] = [
-                    'name' => $product->get_name(),
-                    'url' => get_permalink($id),
-                    'description' => mb_substr(strip_shortcodes($description), 0, 1600),
-                    'availability' => $product->get_stock_status(),
-                    'price' => $product->is_type('simple') && $product->get_price() !== ''
-                        ? get_woocommerce_currency() . ' ' . wc_get_price_to_display($product)
-                        : null,
-                ];
+            $ids[$id] = true;
+            if (count($ids) >= 2) {
+                break;
             }
-            if (count($products) >= 2) {
+        }
+        $found = self::search_products($question);
+        if (!$found && !$ids && $previous_question !== '') {
+            $found = self::search_products($previous_question);
+        }
+        $products = [];
+        foreach (array_unique(array_merge($found, array_keys($ids))) as $id) {
+            $product = wc_get_product($id);
+            if (!$product || $product->get_catalog_visibility() === 'hidden') {
+                continue;
+            }
+            $description = wp_strip_all_tags(strip_shortcodes($product->get_short_description() . ' ' . $product->get_description()));
+            $products[] = [
+                'name' => $product->get_name(),
+                'url' => get_permalink($id),
+                'description' => mb_substr($description, 0, 1300),
+                'availability' => $product->get_stock_status(),
+                'price' => $product->is_type('simple') && $product->get_price() !== ''
+                    ? get_woocommerce_currency() . ' ' . wc_get_price_to_display($product)
+                    : null,
+            ];
+            if (count($products) >= 3) {
                 break;
             }
         }
         return wp_json_encode(array_values($products), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
+    }
+
+    private static function search_products(string $question): array
+    {
+        $terms = Knowledge::terms($question, 5);
+        if (!$terms) {
+            return [];
+        }
+        $args = [
+            'post_type' => 'product',
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => 3,
+            'fields' => 'ids',
+            'no_found_rows' => true,
+            's' => implode(' ', $terms),
+        ];
+        $visibility = wc_get_product_visibility_term_ids();
+        if (!empty($visibility['exclude-from-search'])) {
+            $args['tax_query'] = [[
+                'taxonomy' => 'product_visibility',
+                'field' => 'term_taxonomy_id',
+                'terms' => [$visibility['exclude-from-search']],
+                'operator' => 'NOT IN',
+            ]];
+        }
+        $query = new \WP_Query($args);
+        return $query->posts;
     }
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kith Live Chat
  * Description: Live website chat with a WordPress inbox and Telegram forum topics.
- * Version: 0.4.19
+ * Version: 0.4.20
  * Plugin URI: https://github.com/KITH-web-studio/wp-live-chat
  * Update URI: https://github.com/KITH-web-studio/wp-live-chat
  * Requires at least: 6.5
@@ -15,7 +15,7 @@ namespace Kith\LiveChat;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.4.19';
+const VERSION = '0.4.20';
 const FILE = __FILE__;
 const INBOX_CAPABILITY = 'kith_chat_reply';
 const ROUTE = 'kith-live-chat/v1';
