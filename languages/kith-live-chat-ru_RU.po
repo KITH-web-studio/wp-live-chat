@@ -1062,5 +1062,8 @@ msgstr "Могу помочь с вопросами о магазине, тов�
 msgid "I found these products in the catalog."
 msgstr "Вот что нашёл в каталоге."
 
+msgid "I’d start with this one."
+msgstr "Я бы начал с этого варианта."
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте язык, тон и другие инструкции для помощника. По умолчанию помощник отвечает на языке последнего сообщения посетителя."

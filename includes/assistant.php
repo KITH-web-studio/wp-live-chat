@@ -151,6 +151,12 @@ final class Assistant
         }
         $catalog_enabled = function_exists('wc_get_product');
         $shopping = $catalog_enabled && self::asks_for_recommendation($question['body']);
+        if ($shopping) {
+            $previous_products = self::follow_up_products($history, $question['body']);
+            if ($previous_products) {
+                return self::recommendation([array_key_first($previous_products)], $previous_products, true);
+            }
+        }
         $products = self::product_context($history, $question['body'], $shopping ? '' : $previous_question);
         $knowledge = wp_json_encode(Knowledge::context($question['body'], $previous_question), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $instructions = $settings['instructions'] ?? '';
@@ -208,14 +214,49 @@ final class Assistant
             if (is_wp_error($result)) {
                 return $result;
             }
-            return self::recommendation($result, $products);
+            return self::recommendation($result['product_ids'], $products);
         }
         return match ($result['mode']) {
-            'recommend' => self::recommendation($result, $products),
+            'recommend' => self::recommendation($result['product_ids'], $products),
             'answer' => self::answer_text($result['answer']),
             'off_topic' => __('I can help with this store, its products, and shopping questions.', 'kith-live-chat'),
             default => self::no_catalog_match(),
         };
+    }
+
+    private static function follow_up_products(array $history, string $question): array
+    {
+        $previous = $history[count($history) - 2] ?? null;
+        if (($previous['source'] ?? '') !== 'ai' || !preg_match(
+            '~^(?:(?:а|і)\s+)?(?:что\s+(?:(?:ты|вы)\s+)?посовету(?:ешь|ете)|що\s+(?:(?:ти|ви)\s+)?порад(?:иш|ите)|(?:and\s+)?what\s+would\s+you\s+(?:recommend|suggest)|ce\s+recomanzi)[\s?!.…]*$~iu',
+            trim($question)
+        )) {
+            return [];
+        }
+        preg_match_all('~^\[[^\]\n]+\]\((https?://[^\s()]+)\)$~m', $previous['body'], $matches);
+        $ids = [];
+        foreach (array_slice($matches[1], 0, 3) as $url) {
+            $id = self::public_product_id($url);
+            if ($id) {
+                $ids[] = $id;
+            }
+        }
+        return self::product_details($ids, 1, true);
+    }
+
+    private static function public_product_id(string $url): int
+    {
+        $id = url_to_postid($url);
+        if (!$id && wp_parse_url($url, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) {
+            // Plain WooCommerce permalinks use the product slug as a query parameter.
+            parse_str(wp_parse_url($url, PHP_URL_QUERY) ?: '', $query);
+            if (is_string($query['product'] ?? null) && $query['product'] !== '') {
+                $post = get_page_by_path($query['product'], OBJECT, 'product');
+                $id = $post ? $post->ID : 0;
+            }
+        }
+        return $id && get_post_type($id) === 'product' && get_post_status($id) === 'publish'
+            && get_post_field('post_password', $id) === '' ? $id : 0;
     }
 
     private static function asks_for_recommendation(string $question): bool
@@ -229,7 +270,7 @@ final class Assistant
         );
     }
 
-    private static function completion(array $messages, array $products, string $key, float $deadline, array $modes): array|\WP_Error
+    private static function completion(array $messages, array $products, string $key, float $deadline, array $modes, bool $retry = true): array|\WP_Error
     {
         $remaining = $deadline - microtime(true);
         if ($remaining <= 0) {
@@ -239,7 +280,8 @@ final class Assistant
             unset($product['url']);
             return $product;
         }, array_values($products));
-        $messages[0]['content'] .= "\nProduct details:\n" . (wp_json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '[]');
+        $request_messages = $messages;
+        $request_messages[0]['content'] .= "\nProduct details:\n" . (wp_json_encode($catalog, JSON_UNESCAPED_UNICODE) ?: '[]');
         $response = wp_remote_post('https://api.groq.com/openai/v1/chat/completions', [
             'timeout' => $remaining,
             'redirection' => 0,
@@ -247,12 +289,12 @@ final class Assistant
             'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
             'body' => wp_json_encode([
                 'model' => self::MODEL,
-                'messages' => $messages,
+                'messages' => $request_messages,
                 'reasoning_effort' => 'low',
                 'include_reasoning' => false,
                 'tool_choice' => 'none',
-                'temperature' => 0.3,
-                'max_completion_tokens' => 900,
+                'temperature' => $retry ? 0.3 : 0.2,
+                'max_completion_tokens' => 1300,
                 'response_format' => [
                     'type' => 'json_schema',
                     'json_schema' => [
@@ -283,6 +325,11 @@ final class Assistant
             $diagnostic = sprintf(__('Groq returned HTTP %d.', 'kith-live-chat'), $status);
             $code = $payload['error']['code'] ?? null;
             $type = $payload['error']['type'] ?? null;
+            if ($status === 400 && $retry && $deadline - microtime(true) >= 1
+                && in_array($code, ['json_validate_failed', 'tool_use_failed'], true)) {
+                $messages[0]['content'] .= "\nRespond with the JSON object only. Do not call any function or tool. To request catalog matches, fill search_queries.";
+                return self::completion($messages, $products, $key, $deadline, $modes, false);
+            }
             foreach ([$code, $type] as $detail) {
                 if (is_string($detail) && preg_match('/^[a-z0-9_]{1,64}$/D', $detail)) {
                     $diagnostic .= ' (' . $detail . ')';
@@ -311,13 +358,10 @@ final class Assistant
         return __('I couldn’t confirm a matching product in the catalog. If you share a few more details, I can look again.', 'kith-live-chat');
     }
 
-    private static function recommendation(array $result, array $products): string
+    private static function recommendation(array $ids, array $products, bool $follow_up = false): string
     {
-        if ($result['mode'] !== 'recommend') {
-            return self::no_catalog_match();
-        }
         $links = [];
-        foreach (array_slice($result['product_ids'], 0, 3) as $id) {
+        foreach (array_slice($ids, 0, 3) as $id) {
             if (!is_int($id) || ($products[$id]['availability'] ?? '') !== 'instock') {
                 return self::no_catalog_match();
             }
@@ -329,7 +373,8 @@ final class Assistant
         if (!$links) {
             return self::no_catalog_match();
         }
-        return __('I found these products in the catalog.', 'kith-live-chat') . "\n\n" . implode("\n", $links);
+        $intro = $follow_up ? __('I’d start with this one.', 'kith-live-chat') : __('I found these products in the catalog.', 'kith-live-chat');
+        return $intro . "\n\n" . implode("\n", $links);
     }
 
     private static function product_context(array $history, string $question, string $previous_question): array
@@ -342,9 +387,8 @@ final class Assistant
             if ($item['page_url'] === '' || ($item['source'] !== 'visitor')) {
                 continue;
             }
-            $id = url_to_postid($item['page_url']);
-            if (!$id || isset($ids[$id]) || get_post_type($id) !== 'product' || get_post_status($id) !== 'publish'
-                || get_post_field('post_password', $id) !== '') {
+            $id = self::public_product_id($item['page_url']);
+            if (!$id || isset($ids[$id])) {
                 continue;
             }
             $ids[$id] = true;
