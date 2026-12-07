@@ -1120,5 +1120,11 @@ msgstr ""
 msgid "Outside the requested product categories"
 msgstr ""
 
+msgid "Open a fresh test chat"
+msgstr ""
+
+msgid "Budget follow-up handled by the catalog"
+msgstr ""
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr ""

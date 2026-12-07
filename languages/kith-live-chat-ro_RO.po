@@ -1116,5 +1116,11 @@ msgstr "Categorii excluse"
 msgid "Outside the requested product categories"
 msgstr "În afara categoriilor solicitate"
 
+msgid "Open a fresh test chat"
+msgstr "Deschide un chat de test nou"
+
+msgid "Budget follow-up handled by the catalog"
+msgstr "Bugetul a fost procesat de catalog"
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, răspunsurile folosesc limba celui mai recent mesaj al vizitatorului."

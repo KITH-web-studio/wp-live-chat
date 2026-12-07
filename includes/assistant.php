@@ -25,6 +25,9 @@ final class Assistant
         <h2><?php esc_html_e('AI assistant', 'kith-live-chat'); ?></h2>
         <p><?php esc_html_e('With a Groq API key, the assistant sends automatic replies in test chats. Use sample questions without personal data.', 'kith-live-chat'); ?></p>
         <p><a href="<?php echo esc_url(KnowledgeScreen::faq_url()); ?>"><?php esc_html_e('Open the knowledge base', 'kith-live-chat'); ?></a></p>
+        <?php if (WidgetAccess::testing()) : ?>
+            <p><a href="<?php echo esc_url(add_query_arg('kith-chat-test', '1', home_url('/'))); ?>" target="_blank" rel="noopener"><?php esc_html_e('Open a fresh test chat', 'kith-live-chat'); ?></a></p>
+        <?php endif; ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <?php wp_nonce_field('kith_chat_settings'); ?>
             <input type="hidden" name="action" value="kith_chat_settings">
@@ -163,6 +166,12 @@ final class Assistant
         $categories = $catalog_enabled ? AssistantCatalog::categories() : [];
         $previous_plan = json_decode($chat['assistant_context'] ?? '', true);
         $previous_plan = is_array($previous_plan) ? $previous_plan : [];
+        if ($catalog_enabled && $previous_plan) {
+            $budget_follow_up = self::budget_follow_up($question['body'], $previous_plan);
+            if ($budget_follow_up !== null) {
+                return self::catalog_activity($budget_follow_up, $categories, 'recommend', [], '', 0, true);
+            }
+        }
         $instructions = $settings['instructions'] ?? '';
         $knowledge = Knowledge::context($question['body'], $previous_question);
         $system = 'You are the store support assistant. Reply briefly in the language of the latest question unless store instructions specify another language. '
@@ -174,7 +183,7 @@ final class Assistant
             . ($catalog_enabled ? 'Use mode "catalog" when the visitor wants a recommendation, help choosing, a change to an earlier selection, or product details that need a catalog lookup. '
                 . 'A broad or underspecified shopping request still belongs in catalog mode. Resolve short follow-ups using the active selection and the latest relevant visitor messages. '
                 . 'Set continues_selection true when a follow-up adds a use, a price, or another constraint to the active selection. Use false for a standalone new request. Only the visitor can supply criteria. '
-                . 'Choose exact spans for recipient and purpose from the latest visitor message. A phrase identifying who will use or receive the product belongs in recipient. A room, use, or purchase occasion belongs in purpose. Leave the field empty only if it is absent from the latest message. The store carries earlier criteria forward for follow-ups. '
+                . 'Choose distinct exact spans for recipient and purpose from the latest visitor message. The recipient is the person who will use or receive the product. Purpose is a stated room, use, or occasion. A general request to find a product is not a purpose. Leave absent fields empty. The store carries earlier criteria forward for follow-ups. '
                 . 'Set max_price to an explicitly stated maximum price, and quote the number or amount exactly as typed in budget_quote. Set max_price to null and leave budget_quote empty if no maximum was stated in the latest message. Set clears_budget true only if the visitor explicitly removes the previous price limit. '
                 . 'Set currency to the ISO currency code explicitly given by the visitor; otherwise use the store currency (' . get_woocommerce_currency() . '). '
                 . 'Choose up to three relevant category_ids from the supplied store categories in order of relevance, and up to four short phrases naming suitable products in the catalog language (' . get_locale() . '). '
@@ -282,7 +291,46 @@ final class Assistant
             'search_queries' => array_values(array_filter(array_map(static fn($query): string => self::plan_text($query, 70), $queries))),
             'broad' => ($result['broad'] ?? null) === true,
         ];
-        $trace = ['plan' => $plan];
+        if ($plan['recipient'] !== '' && mb_stripos($plan['purpose'], $plan['recipient']) !== false) {
+            $plan['purpose'] = $previous['purpose'] ?? '';
+        }
+        return self::catalog_activity($plan, $categories, $result['goal'] ?? 'recommend', $messages, $key, $deadline);
+    }
+
+    private static function budget_follow_up(string $latest, array $previous): ?array
+    {
+        $pattern = '~(?<![\p{L}\p{N}])(?:до|не\s+дороже|не\s+дорожче|under|up\s+to|până\s+la|maximum)\h+(?<amount>\d+(?:[\x{00a0}\x{202f} ]\d{3})*(?:[.,]\d{1,2})?)\h*(?<currency>[\p{L}]{1,6}|\p{Sc})?[\h.!?]*$~iu';
+        if (mb_strlen($latest) > 160 || !preg_match($pattern, trim($latest), $matches, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        $amount = preg_replace('/[\x{00a0}\x{202f} ]/u', '', $matches['amount'][0]);
+        $currency = strtoupper($matches['currency'][0] ?? '');
+        $currencies = get_woocommerce_currencies();
+        $store_currency = get_woocommerce_currency();
+        if ($currency !== '' && preg_match('/^\p{Sc}$/u', $currency) && $currency !== get_woocommerce_currency_symbol($store_currency)) {
+            return null;
+        }
+        $context = preg_replace('/^[\s,;–-]+|[\s,;–-]+$/u', '', substr(trim($latest), 0, $matches[0][1])) ?? '';
+        $plan = $previous;
+        $plan['max_price'] = (float) str_replace(',', '.', $amount ?? '');
+        $plan['currency'] = isset($currencies[$currency]) ? $currency : $store_currency;
+        $plan['exclude_category_ids'] = $plan['exclude_category_ids'] ?? [];
+        if (preg_match('~(?<!\p{L})(?:для|for|pentru)\h+([\p{L}\p{N}][\p{L}\p{N}\h-]*)$~iu', $context, $use)) {
+            $plan['purpose'] = $use[0];
+            $words = preg_split('/\s+/u', $use[1], -1, PREG_SPLIT_NO_EMPTY);
+            $roots = array_map(static fn(string $word): string => mb_strlen($word) >= 4 ? mb_substr($word, 0, -1) : $word, $words);
+            $plan['search_queries'] = array_values(array_unique(array_merge([$use[1]], $roots)));
+            $plan['category_ids'] = [];
+            $plan['broad'] = false;
+        } elseif ($context !== '') {
+            return null;
+        }
+        return $plan;
+    }
+
+    private static function catalog_activity(array $plan, array $categories, string $goal, array $messages, string $key, float $deadline, bool $local_budget = false): array|\WP_Error
+    {
+        $trace = ['plan' => $plan, 'local_budget' => $local_budget];
         $response = ['context' => $plan];
         if ($plan['max_price'] !== null && $plan['currency'] !== get_woocommerce_currency()) {
             /* translators: %s: store currency code. */
@@ -298,7 +346,6 @@ final class Assistant
             return $response + ['body' => $body, 'trace' => $trace + ['reason' => 'no_eligible_products']];
         }
 
-        $goal = $result['goal'] ?? 'recommend';
         $information = $goal === 'information';
         $limit = $goal === 'choose_one' ? 1 : 3;
         $selection = ['product_ids' => AssistantCatalog::shortlist($products, $plan['broad'], $limit), 'answer' => ''];
@@ -369,6 +416,9 @@ final class Assistant
         }
         if ($excluded_categories !== '') {
             $body .= "\n" . __('Excluded categories', 'kith-live-chat') . ' — ' . $excluded_categories;
+        }
+        if ($trace['local_budget'] ?? false) {
+            $body .= "\n" . __('Budget follow-up handled by the catalog', 'kith-live-chat');
         }
         $reasons = $trace['excluded'] ?? [];
         if (isset($trace['reason'])) {

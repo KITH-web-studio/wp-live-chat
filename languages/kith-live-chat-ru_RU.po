@@ -1116,5 +1116,11 @@ msgstr "Исключённые категории"
 msgid "Outside the requested product categories"
 msgstr "Вне подходящих категорий"
 
+msgid "Open a fresh test chat"
+msgstr "Открыть новый тестовый чат"
+
+msgid "Budget follow-up handled by the catalog"
+msgstr "Уточнение бюджета обработано каталогом"
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте язык, тон и другие инструкции для помощника. По умолчанию помощник отвечает на языке последнего сообщения посетителя."

@@ -23,7 +23,8 @@ window.KithChat.mountWidget = (widget) => {
     const hours = window.KithChatConfig.hours;
     const feedback = widget.querySelector('[data-chat-feedback]');
     const feedbackButtons = [...feedback.querySelectorAll('[data-feedback-rating]')];
-    const storageKey = window.KithChatConfig.sessionKey;
+    const isolatedTest = window.KithChatConfig.testMode && new URLSearchParams(window.location.search).get('kith-chat-test') === '1';
+    const storageKey = window.KithChatConfig.sessionKey + (isolatedTest ? ':isolated' : '');
     const emailTokenPattern = /^[1-9][0-9]{0,18}\.[0-9]{1,10}\.[a-f0-9]{64}$/;
 
     let session = storedSession();
@@ -110,7 +111,7 @@ window.KithChat.mountWidget = (widget) => {
 
     function storedSession() {
         try {
-            const saved = JSON.parse(localStorage.getItem(storageKey));
+            const saved = JSON.parse((isolatedTest ? sessionStorage : localStorage).getItem(storageKey));
             if (saved && (/^[a-f0-9]{64}$/.test(saved.token) || emailTokenPattern.test(saved.token))) return saved;
         } catch {
             // A browser can block access to local storage.
@@ -120,7 +121,7 @@ window.KithChat.mountWidget = (widget) => {
 
     function saveSession() {
         try {
-            localStorage.setItem(storageKey, JSON.stringify(session));
+            (isolatedTest ? sessionStorage : localStorage).setItem(storageKey, JSON.stringify(session));
         } catch {
             // This session can still be used until the visitor leaves the page.
         }
