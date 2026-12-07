@@ -153,14 +153,19 @@ final class AssistantCatalog
 
     public static function categories_for_purpose(array $categories, string $purpose): array
     {
-        $stem = mb_strlen($purpose) > 5 ? mb_substr($purpose, 0, -1) : $purpose;
-        if ($stem === '') {
+        preg_match_all('/[\p{L}\p{N}]+/u', $purpose, $tokens);
+        $words = $tokens[0];
+        if (!$words) {
             return [];
         }
+        $last = array_pop($words);
+        $pattern = implode('\s+', array_map(static fn(string $word): string => preg_quote($word, '~'), $words));
+        $pattern .= $words ? '\s+' : '';
+        $pattern .= mb_strlen($last) >= 4 ? preg_quote(mb_substr($last, 0, -1), '~') . '\p{L}?' : preg_quote($last, '~');
         $matches = [];
         foreach ($categories as $id => $category) {
             $term = get_term($id, 'product_cat');
-            if ($term instanceof \WP_Term && mb_stripos(self::plain($term->description), $stem) !== false) {
+            if ($term instanceof \WP_Term && preg_match('~(?<!\p{L})' . $pattern . '(?!\p{L})~iu', self::plain($term->description))) {
                 $matches[] = $id;
             }
         }
