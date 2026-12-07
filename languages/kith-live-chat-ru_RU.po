@@ -1053,5 +1053,11 @@ msgstr "Groq вернул ответ, который не удалось про�
 msgid "System prompt"
 msgstr "Системный промпт"
 
+msgid "I couldn’t confirm a matching product in the catalog. If you share a few more details, I can look again."
+msgstr "Не удалось подобрать подходящий товар в каталоге. Расскажите чуть подробнее, что вы ищете, и я попробую ещё раз."
+
+msgid "I can help with this store, its products, and shopping questions."
+msgstr "Могу помочь с вопросами о магазине, товарах и покупках."
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте язык, тон и другие инструкции для помощника. По умолчанию помощник отвечает на языке последнего сообщения посетителя."

@@ -1057,5 +1057,11 @@ msgstr ""
 msgid "System prompt"
 msgstr ""
 
+msgid "I couldn’t confirm a matching product in the catalog. If you share a few more details, I can look again."
+msgstr ""
+
+msgid "I can help with this store, its products, and shopping questions."
+msgstr ""
+
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr ""
