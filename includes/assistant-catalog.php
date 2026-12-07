@@ -172,6 +172,50 @@ final class AssistantCatalog
         return array_slice($matches, 0, 3);
     }
 
+    public static function named_category(array $categories, string $request): int
+    {
+        preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($request), $tokens);
+        $request_words = $tokens[0];
+        $request_text = ' ' . implode(' ', $request_words) . ' ';
+        $matches = [];
+        foreach ($categories as $id => $category) {
+            preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($category['name']), $parts);
+            $words = $parts[0];
+            $name = implode(' ', $words);
+            if (mb_strlen($name) < 5) {
+                continue;
+            }
+            if (str_contains($request_text, ' ' . $name . ' ')) {
+                $matches[$id] = 100 + mb_strlen($name);
+            } elseif (count($words) === 1) {
+                foreach ($request_words as $word) {
+                    if (mb_strlen($word) >= 5 && (str_starts_with($word, $name) || str_starts_with($name, $word))) {
+                        $matches[$id] = mb_strlen($name);
+                        break;
+                    }
+                }
+            }
+        }
+        arsort($matches, SORT_NUMERIC);
+        $ids = array_keys($matches);
+        if (!$ids || (isset($ids[1]) && $matches[$ids[0]] === $matches[$ids[1]])) {
+            return 0;
+        }
+        return (int) $ids[0];
+    }
+
+    public static function category_branch(array $categories): array
+    {
+        $branch = $categories;
+        foreach ($categories as $category) {
+            $children = get_term_children($category, 'product_cat');
+            if (is_array($children)) {
+                $branch = array_merge($branch, $children);
+            }
+        }
+        return array_unique(array_map('intval', $branch));
+    }
+
     public static function candidates(array $plan, array $categories, array &$diagnostic): array
     {
         $groups = [];
@@ -193,9 +237,9 @@ final class AssistantCatalog
         $text_in_categories = array_filter($lexical, static fn(int $id): bool => isset($category_set[$id]));
         $strict = !empty($plan['strict_categories']);
         $ids = $strict
-            ? array_unique(array_merge($text_in_categories, $ranked))
+            ? array_unique(array_merge(array_slice($lexical, 0, 24), $ranked))
             : array_unique(array_merge(array_slice($text_in_categories, 0, 8), array_slice($lexical, 0, 8), $ranked, $lexical));
-        if (!$ids && $plan['broad']) {
+        if (!$ids && !$strict && $plan['broad']) {
             $ids = wc_get_products(self::query_args(18));
         }
         $diagnostic['found'] = count($ids);
@@ -277,14 +321,18 @@ final class AssistantCatalog
         if (!$product) {
             return 'unavailable';
         }
-        $price = self::price($product);
         if ($plan !== null) {
-            if (array_intersect($plan['exclude_category_ids'], $product->get_category_ids())) {
+            $categories = $product->get_category_ids();
+            if (array_intersect($plan['exclude_category_ids'], $categories)
+                || (!empty($plan['strict_categories']) && !array_intersect($plan['category_branch'] ?? [], $categories))) {
                 return 'excluded_category';
             }
             if ($product->get_stock_status() !== 'instock' || !$product->is_purchasable()) {
                 return 'out_of_stock';
             }
+        }
+        $price = self::price($product);
+        if ($plan !== null) {
             if ($product->is_type('variable') && $price === null) {
                 return 'out_of_stock';
             }

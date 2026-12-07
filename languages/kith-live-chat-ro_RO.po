@@ -1116,6 +1116,9 @@ msgstr "Categorii excluse"
 msgid "Outside the requested product categories"
 msgstr "În afara categoriilor solicitate"
 
+msgid "“%s” is from a different category. I’ve narrowed the selection to your request."
+msgstr "„%s” este dintr-o altă categorie. Am restrâns selecția la ceea ce cauți."
+
 msgid "Open a fresh test chat"
 msgstr "Deschide un chat de test nou"
 

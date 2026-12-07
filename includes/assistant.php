@@ -165,8 +165,15 @@ final class Assistant
         }
         $catalog_enabled = function_exists('wc_get_product');
         $categories = $catalog_enabled ? AssistantCatalog::categories() : [];
+        $named_category = AssistantCatalog::named_category($categories, $question['body']);
         $previous_plan = json_decode($chat['assistant_context'] ?? '', true);
         $previous_plan = is_array($previous_plan) ? $previous_plan : [];
+        if ($catalog_enabled) {
+            $correction = self::correct_irrelevant_product($history, $question['body'], $previous_question, $previous_plan, $categories);
+            if ($correction !== null) {
+                return $correction;
+            }
+        }
         if ($catalog_enabled && $previous_plan) {
             $budget_follow_up = self::budget_follow_up($question['body'], $previous_plan);
             if ($budget_follow_up !== null) {
@@ -176,7 +183,10 @@ final class Assistant
                 return self::catalog_activity($budget_follow_up, $categories, 'recommend', [], '', 0, true);
             }
         }
-        $samples = $catalog_enabled && !$previous_plan ? AssistantCatalog::samples($categories) : [];
+        $sample_categories = $named_category
+            ? array_intersect_key($categories, array_fill_keys(AssistantCatalog::category_branch([$named_category]), true))
+            : $categories;
+        $samples = $catalog_enabled && !$previous_plan ? AssistantCatalog::samples($sample_categories) : [];
         $instructions = $settings['instructions'] ?? '';
         $knowledge = Knowledge::context($question['body'], $previous_question);
         $system = 'You are the store support assistant. Reply briefly in the language of the latest question unless store instructions specify another language. '
@@ -206,6 +216,10 @@ final class Assistant
             $system .= "\nStore catalog categories:\n" . wp_json_encode($catalog, JSON_UNESCAPED_UNICODE)
                 . "\nActive shopping criteria from earlier messages:\n" . wp_json_encode($previous_plan, JSON_UNESCAPED_UNICODE)
                 . "\nLatest visitor message (quoted data):\n" . wp_json_encode(mb_substr($question['body'], 0, 750), JSON_UNESCAPED_UNICODE);
+            if ($named_category) {
+                $system .= "\nCategory named in the latest message: " . wp_json_encode($categories[$named_category], JSON_UNESCAPED_UNICODE)
+                    . '. If this is a recommendation request, stay within this catalog branch.';
+            }
         }
         $messages = [['role' => 'system', 'content' => $system]];
         foreach (array_slice($history, -6) as $item) {
@@ -247,11 +261,67 @@ final class Assistant
             return $result;
         }
         return match ($result['mode'] ?? '') {
-            'catalog' => $catalog_enabled ? self::search_catalog($result, $previous_plan, $categories, $samples, $question['body'], $messages, $settings['key'], $deadline) : ['body' => ''],
+            'catalog' => $catalog_enabled ? self::search_catalog($result, $previous_plan, $categories, $samples, $named_category, $question['body'], $messages, $settings['key'], $deadline) : ['body' => ''],
             'answer' => ['body' => self::answer_text($result['answer'] ?? '')],
             'off_topic' => ['body' => __('I can help with this store, its products, and shopping questions.', 'kith-live-chat')],
             default => new \WP_Error('kith_assistant_invalid_response', __('Groq returned an unreadable answer.', 'kith-live-chat')),
         };
+    }
+
+    private static function correct_irrelevant_product(array $history, string $latest, string $previous_question, array $previous, array $categories): ?array
+    {
+        if (!preg_match('~^\s*(?:(?:а|і)\s+)?(?:при\s+ч[её]м|до\s+чого|яке\s+(?:це\s+)?має\s+відношення|what\s+(?:does|has)\b.{0,140}\b(?:to\s+do\s+with|got\s+to\s+do\s+with)|ce\s+legătură)~iu', $latest)) {
+            return null;
+        }
+        $category = AssistantCatalog::named_category($categories, $previous_question);
+        if (!$category && !empty($previous['strict_categories']) && count($previous['category_ids'] ?? []) === 1) {
+            $category = (int) $previous['category_ids'][0];
+        }
+        if (!$category || !isset($categories[$category])) {
+            return null;
+        }
+        $branch = AssistantCatalog::category_branch([$category]);
+        foreach (array_reverse($history) as $item) {
+            if ($item['source'] !== 'ai') {
+                continue;
+            }
+            preg_match_all('~^\[[^\]\n]+\]\((https?://[^\s()]+)\)$~m', $item['body'], $links);
+            foreach ($links[1] as $url) {
+                $id = self::public_product_id($url);
+                $product = $id ? wc_get_product($id) : false;
+                if (!$product || array_intersect($branch, $product->get_category_ids()) || !self::names_product($latest, $product->get_name())) {
+                    continue;
+                }
+                $plan = [
+                    'category_ids' => [$category],
+                    'strict_categories' => true,
+                    'search_queries' => [$categories[$category]['name']],
+                    'broad' => false,
+                ] + $previous + [
+                    'recipient' => '', 'purpose' => '', 'max_price' => null,
+                    'currency' => get_woocommerce_currency(), 'exclude_category_ids' => [],
+                ];
+                $response = self::catalog_activity($plan, $categories, 'recommend', [], '', 0);
+                if (is_wp_error($response)) {
+                    return null;
+                }
+                /* translators: %s: previously recommended product name. */
+                $response['body'] = sprintf(__('“%s” is from a different category. I’ve narrowed the selection to your request.', 'kith-live-chat'), self::plan_text($product->get_name(), 100)) . "\n\n" . $response['body'];
+                return $response;
+            }
+        }
+        return null;
+    }
+
+    private static function names_product(string $question, string $name): bool
+    {
+        preg_match_all('/[\p{L}\p{N}]{4,}/u', $name, $words);
+        foreach ($words[0] as $word) {
+            if (preg_match('~(?<![\p{L}\p{N}])' . preg_quote($word, '~') . '(?![\p{L}\p{N}])~iu', $question)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function criterion_spans(string $message): array
@@ -270,7 +340,7 @@ final class Assistant
         return array_values(array_unique($spans));
     }
 
-    private static function search_catalog(array $result, array $previous, array $categories, array $samples, string $latest, array $messages, string $key, float $deadline): array|\WP_Error
+    private static function search_catalog(array $result, array $previous, array $categories, array $samples, int $named_category, string $latest, array $messages, string $key, float $deadline): array|\WP_Error
     {
         $previous = ($result['continues_selection'] ?? null) === true ? $previous : [];
         $quoted_budget = self::quoted_criterion($result['budget_quote'] ?? '', $latest, '', 30);
@@ -313,6 +383,18 @@ final class Assistant
             }
         }
         $goal = $result['goal'] ?? 'recommend';
+        if ($named_category && $goal !== 'information') {
+            $branch = AssistantCatalog::category_branch([$named_category]);
+            $selected_categories = array_values(array_intersect($plan['category_ids'], $branch));
+            $plan['category_ids'] = array_values(array_unique(array_merge($selected_categories, [$named_category])));
+            $plan['strict_categories'] = true;
+            $plan['broad'] = false;
+        } elseif ($goal !== 'information' && !empty($previous['strict_categories']) && !empty($previous['category_ids'])
+            && $plan['purpose'] === ($previous['purpose'] ?? '')) {
+            $plan['category_ids'] = $previous['category_ids'];
+            $plan['strict_categories'] = true;
+            $plan['broad'] = false;
+        }
         $ids = array_slice(is_array($result['recommended_ids'] ?? null) ? $result['recommended_ids'] : [], 0, 3);
         $preferred = $plan['broad'] && $plan['purpose'] === '' ? array_values(array_filter(
             $ids,
@@ -407,6 +489,9 @@ final class Assistant
     {
         $trace = ['plan' => $plan, 'local_budget' => $local_budget];
         $response = ['context' => $plan];
+        if (!empty($plan['strict_categories'])) {
+            $plan['category_branch'] = AssistantCatalog::category_branch($plan['category_ids']);
+        }
         if ($plan['max_price'] !== null && $plan['currency'] !== get_woocommerce_currency()) {
             /* translators: %s: store currency code. */
             $body = sprintf(__('What is your budget in %s?', 'kith-live-chat'), get_woocommerce_currency());

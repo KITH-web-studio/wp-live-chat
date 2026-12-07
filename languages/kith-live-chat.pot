@@ -1120,6 +1120,9 @@ msgstr ""
 msgid "Outside the requested product categories"
 msgstr ""
 
+msgid "“%s” is from a different category. I’ve narrowed the selection to your request."
+msgstr ""
+
 msgid "Open a fresh test chat"
 msgstr ""
 

@@ -1116,6 +1116,9 @@ msgstr "Виключені категорії"
 msgid "Outside the requested product categories"
 msgstr "Поза потрібними категоріями"
 
+msgid "“%s” is from a different category. I’ve narrowed the selection to your request."
+msgstr "«%s» належить до іншої категорії. Звузив підбір до вашого запиту."
+
 msgid "Open a fresh test chat"
 msgstr "Відкрити новий тестовий чат"
 
