@@ -121,7 +121,7 @@ final class AssistantCatalog
         return $categories;
     }
 
-    public static function samples(array $categories): array
+    public static function sample_ids(array $categories): array
     {
         $category_ids = array_slice(array_keys($categories), 0, 26);
         if (!$category_ids) {
@@ -140,15 +140,7 @@ final class AssistantCatalog
             $ids = array_unique($ids);
             set_transient($cache_key, $ids, 15 * MINUTE_IN_SECONDS);
         }
-        $samples = [];
-        foreach ($ids as $id) {
-            $card = self::card($id, ['exclude_category_ids' => [], 'max_price' => null]);
-            if (is_array($card)) {
-                $card['facets'] = mb_substr($card['facets'], 0, 100);
-                $samples[$id] = array_intersect_key($card, array_flip(['id', 'name', 'facets', 'price', 'availability']));
-            }
-        }
-        return $samples;
+        return $ids;
     }
 
     public static function categories_for_purpose(array $categories, string $purpose): array
