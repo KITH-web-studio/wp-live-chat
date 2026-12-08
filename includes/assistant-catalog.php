@@ -307,14 +307,48 @@ final class AssistantCatalog
         return array_slice(array_unique(array_merge($selected, array_keys($products))), 0, $limit);
     }
 
+    public static function review_pool(array $products): array
+    {
+        $groups = [];
+        $depths = [];
+        foreach ($products as $id => $product) {
+            $group = 0;
+            $depth = -1;
+            foreach ($product['category_ids'] as $category) {
+                $depths[$category] ??= count(get_ancestors($category, 'product_cat', 'taxonomy'));
+                if ($depths[$category] > $depth) {
+                    $group = $category;
+                    $depth = $depths[$category];
+                }
+            }
+            $groups[$group][] = $id;
+        }
+        $ids = [];
+        for ($position = 0; $position < 2; $position++) {
+            foreach ($groups as $group) {
+                if (isset($group[$position])) {
+                    $ids[] = $group[$position];
+                }
+            }
+        }
+        if (count($ids) < 8) {
+            $ids = array_slice(array_unique(array_merge($ids, array_keys($products))), 0, 8);
+        }
+        $pool = [];
+        foreach (array_slice($ids, 0, 20) as $id) {
+            $pool[$id] = $products[$id];
+        }
+        return $pool;
+    }
+
     public static function card(int $id, ?array $plan = null): array|string
     {
         $product = self::public_product($id);
         if (!$product) {
             return 'unavailable';
         }
+        $categories = $product->get_category_ids();
         if ($plan !== null) {
-            $categories = $product->get_category_ids();
             if (array_intersect($plan['exclude_category_ids'], $categories)
                 || (!empty($plan['strict_categories']) && !array_intersect($plan['category_branch'] ?? [], $categories))) {
                 return 'excluded_category';
@@ -337,6 +371,7 @@ final class AssistantCatalog
             'id' => $id,
             'name' => self::plain($product->get_name()),
             'url' => $url,
+            'category_ids' => $categories,
             'description' => mb_substr(self::description($product), 0, 650),
             'facets' => mb_substr(self::facets($product), 0, 300),
             'availability' => $product->get_stock_status(),
