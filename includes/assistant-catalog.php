@@ -345,6 +345,18 @@ final class AssistantCatalog
         return '';
     }
 
+    public static function product_type_from_query(array $phrases, string $request): string
+    {
+        foreach ($phrases as $phrase) {
+            preg_match_all('/[\p{L}]{4,}/u', $phrase, $words);
+            $type = self::quoted_product_type($words[0], $request);
+            if ($type !== '') {
+                return $type;
+            }
+        }
+        return '';
+    }
+
     public static function candidates(array $plan, array $categories, array &$diagnostic): array
     {
         $excluded_products = $plan['exclude_product_ids'] ?? [];
@@ -355,8 +367,12 @@ final class AssistantCatalog
         }
         $name_terms = self::product_name_terms($plan['product_query'] ?? '');
         $lexical = self::text_matches($plan['search_queries'], $excluded_products);
+        $purpose = $plan['purpose'] ?? '';
         if ($name_terms) {
-            $lexical = array_values(array_unique(array_merge(self::text_matches($name_terms, $excluded_products), $lexical)));
+            $name_matches = self::text_matches($name_terms, $excluded_products);
+            $lexical = array_values(array_unique($purpose === ''
+                ? array_merge($name_matches, $lexical)
+                : array_merge($lexical, $name_matches)));
         }
 
         // Interleave category samples so a large category does not crowd out other options.
@@ -397,7 +413,7 @@ final class AssistantCatalog
                 break;
             }
         }
-        $products = array_slice(self::rank($products, $plan['search_queries'], $name_terms), 0, 12, true);
+        $products = array_slice(self::rank($products, $plan['search_queries'], $name_terms, self::purpose_terms($purpose)), 0, 12, true);
         $diagnostic['categories'] = array_values(array_intersect_key($categories, $groups));
         $diagnostic['excluded_categories'] = array_values(array_intersect_key($categories, array_fill_keys($plan['exclude_category_ids'], true)));
         $diagnostic['candidates'] = array_values(array_map(static fn(array $product): array => array_intersect_key($product, array_flip(['id', 'name', 'price'])), $products));
@@ -413,7 +429,7 @@ final class AssistantCatalog
         }, array_slice(array_unique($matches[0]), 0, 8));
     }
 
-    private static function rank(array $products, array $phrases, array $name_terms): array
+    private static function rank(array $products, array $phrases, array $name_terms, array $purpose_terms): array
     {
         $scores = [];
         foreach ($products as $id => $product) {
@@ -436,7 +452,9 @@ final class AssistantCatalog
                 }
                 $best = max($best, $score * (1 - 0.12 * $position));
             }
-            $scores[$id] = $best + ($name_terms && self::title_matches($title, $name_terms) ? 40 : 0);
+            $matches_type = self::title_matches($title, $name_terms);
+            $matches_use = $purpose_terms && !array_filter($purpose_terms, static fn(string $word): bool => !str_contains($description, $word));
+            $scores[$id] = $best + ($matches_type ? 40 : 0) + ($matches_type && $matches_use ? 15 : 0);
         }
         arsort($scores, SORT_NUMERIC);
         return array_replace($scores, $products);
@@ -545,7 +563,7 @@ final class AssistantCatalog
             'name' => self::plain($product->get_name()),
             'url' => $url,
             'category_ids' => $categories,
-            'description' => mb_substr(self::description($product), 0, 650),
+            'description' => self::description_for_request(self::description($product), $plan['purpose'] ?? ''),
             'facets' => mb_substr(self::facets($product), 0, 300),
             'availability' => $product->get_stock_status(),
             'price' => $price,
@@ -622,6 +640,32 @@ final class AssistantCatalog
     private static function description(\WC_Product $product): string
     {
         return mb_substr(self::plain($product->get_short_description() . ' ' . $product->get_description()), 0, 4800);
+    }
+
+    private static function purpose_terms(string $purpose): array
+    {
+        return array_values(array_filter(self::product_name_terms($purpose), static fn(string $term): bool => mb_strlen($term) >= 4));
+    }
+
+    private static function description_for_request(string $description, string $purpose): string
+    {
+        $terms = self::purpose_terms($purpose);
+        $best_start = 0;
+        $best_matches = 0;
+        foreach ($terms as $term) {
+            $position = mb_stripos($description, $term);
+            if ($position === false) {
+                continue;
+            }
+            $start = max(0, $position - 80);
+            $excerpt = mb_substr($description, $start, 195);
+            $matches = count(array_filter($terms, static fn(string $word): bool => mb_stripos($excerpt, $word) !== false));
+            if ($matches > $best_matches) {
+                $best_start = $start;
+                $best_matches = $matches;
+            }
+        }
+        return mb_substr($description, $best_start, 650);
     }
 
     private static function plain(string $value): string
