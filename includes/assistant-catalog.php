@@ -347,14 +347,16 @@ final class AssistantCatalog
 
     public static function candidates(array $plan, array $categories, array &$diagnostic): array
     {
+        $excluded_products = $plan['exclude_product_ids'] ?? [];
+        $query_args = self::query_args(18) + ['exclude' => $excluded_products];
         $groups = [];
         foreach ($plan['category_ids'] as $category_id) {
-            $groups[$category_id] = array_map('intval', wc_get_products(self::query_args(18) + ['product_category_id' => [$category_id]]));
+            $groups[$category_id] = array_map('intval', wc_get_products($query_args + ['product_category_id' => [$category_id]]));
         }
         $name_terms = self::product_name_terms($plan['product_query'] ?? '');
-        $lexical = self::text_matches($plan['search_queries']);
+        $lexical = self::text_matches($plan['search_queries'], $excluded_products);
         if ($name_terms) {
-            $lexical = array_values(array_unique(array_merge(self::text_matches($name_terms), $lexical)));
+            $lexical = array_values(array_unique(array_merge(self::text_matches($name_terms, $excluded_products), $lexical)));
         }
 
         // Interleave category samples so a large category does not crowd out other options.
@@ -373,7 +375,7 @@ final class AssistantCatalog
             ? array_unique(array_merge(array_slice($lexical, 0, 24), $ranked))
             : array_unique(array_merge(array_slice($text_in_categories, 0, 8), array_slice($lexical, 0, 8), $ranked, $lexical));
         if (!$ids && !$strict && $plan['broad']) {
-            $ids = wc_get_products(self::query_args(18));
+            $ids = wc_get_products($query_args);
         }
         $diagnostic['found'] = count($ids);
         $diagnostic['excluded'] = [];
@@ -511,6 +513,9 @@ final class AssistantCatalog
 
     public static function card(int $id, ?array $plan = null): array|string
     {
+        if (in_array($id, $plan['exclude_product_ids'] ?? [], true)) {
+            return 'already_shown';
+        }
         $product = self::public_product($id);
         if (!$product) {
             return 'unavailable';
@@ -578,7 +583,7 @@ final class AssistantCatalog
         return ['status' => 'publish', 'stock_status' => 'instock', 'return' => 'ids', 'limit' => $limit];
     }
 
-    public static function text_matches(array $phrases): array
+    public static function text_matches(array $phrases, array $exclude = []): array
     {
         global $wpdb;
         preg_match_all('/[\p{L}\p{N}]{3,32}/u', mb_strtolower(implode(' ', $phrases)), $tokens);
@@ -588,12 +593,14 @@ final class AssistantCatalog
         }
         $table = Store::table('catalog');
         $query = implode('* ', $words) . '*';
+        $excluded = $exclude ? ' AND product_id NOT IN (' . implode(',', array_fill(0, count($exclude), '%d')) . ')' : '';
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT product_id, MATCH(title,facets,description) AGAINST (%s IN BOOLEAN MODE) AS score
-             FROM $table WHERE MATCH(title,facets,description) AGAINST (%s IN BOOLEAN MODE)
+             FROM $table WHERE MATCH(title,facets,description) AGAINST (%s IN BOOLEAN MODE)$excluded
              ORDER BY score DESC, product_id ASC LIMIT 36",
             $query,
-            $query
+            $query,
+            ...$exclude
         ));
         return array_map('intval', $ids);
     }

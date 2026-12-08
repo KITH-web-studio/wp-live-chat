@@ -1149,3 +1149,21 @@ msgstr ""
 
 msgid "Open the catalog"
 msgstr ""
+
+msgid "What kind of product would you like to see more of?"
+msgstr ""
+
+msgid "Yes, here’s what’s in stock."
+msgstr ""
+
+msgid "There are more. That was just a first selection."
+msgstr ""
+
+msgid "Product already shown"
+msgstr ""
+
+msgid "Those are the options I can confirm for now. I can look for something similar if you’d like."
+msgstr ""
+
+msgid "These would be a good place to start."
+msgstr ""

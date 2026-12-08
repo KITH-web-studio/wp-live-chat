@@ -1145,3 +1145,21 @@ msgstr "Вот основные категории нашего каталога
 
 msgid "Open the catalog"
 msgstr "Открыть каталог"
+
+msgid "What kind of product would you like to see more of?"
+msgstr "Какие товары хотите посмотреть ещё?"
+
+msgid "Yes, here’s what’s in stock."
+msgstr "Да, есть. Вот доступные варианты."
+
+msgid "There are more. That was just a first selection."
+msgstr "Есть ещё. Сначала я показал только несколько вариантов."
+
+msgid "Product already shown"
+msgstr "Товар уже показан"
+
+msgid "Those are the options I can confirm for now. I can look for something similar if you’d like."
+msgstr "Пока могу подтвердить только те варианты, которые уже показал. Могу поискать похожие."
+
+msgid "These would be a good place to start."
+msgstr "Могу предложить эти варианты."

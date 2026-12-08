@@ -1145,3 +1145,21 @@ msgstr "Iată principalele categorii din catalogul nostru."
 
 msgid "Open the catalog"
 msgstr "Deschide catalogul"
+
+msgid "What kind of product would you like to see more of?"
+msgstr "Ce fel de produse ai vrea să mai vezi?"
+
+msgid "Yes, here’s what’s in stock."
+msgstr "Da, avem. Iată ce este în stoc."
+
+msgid "There are more. That was just a first selection."
+msgstr "Mai sunt. La început ți-am arătat doar câteva variante."
+
+msgid "Product already shown"
+msgstr "Produs afișat deja"
+
+msgid "Those are the options I can confirm for now. I can look for something similar if you’d like."
+msgstr "Pentru moment pot confirma variantele pe care ți le-am arătat. Pot căuta și produse similare."
+
+msgid "These would be a good place to start."
+msgstr "Îți pot propune aceste variante."
