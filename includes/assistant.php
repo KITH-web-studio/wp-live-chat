@@ -358,7 +358,16 @@ final class Assistant
     {
         $previous = ($result['continues_selection'] ?? null) === true ? $previous : [];
         $goal = $result['goal'] ?? 'recommend';
+        $queries = array_slice(is_array($result['search_queries'] ?? null) ? $result['search_queries'] : [], 0, 4);
+        $queries = array_values(array_filter(array_map(static fn($query): string => self::plan_text($query, 70), $queries)));
         $product_query = self::quoted_criterion($result['product_query'] ?? '', $latest, '', 100);
+        $asks_availability = preg_match('~(?<!\p{L})(?:у\h+вас\h+(?:есть|є)|есть\h+ли|чи\h+є|в\h+(?:наличии|наявності)|do\h+you\h+(?:have|stock)|in\h+stock|ave[țt]i)(?!\p{L})~iu', $latest);
+        if ($goal === 'availability' || ($goal === 'recommend' && $asks_availability)) {
+            $product_query = $product_query ?: AssistantCatalog::quoted_product_type($queries, $latest);
+            if ($product_query !== '') {
+                $goal = 'availability';
+            }
+        }
         if ($goal === 'availability' && $product_query !== ''
             && mb_strtolower($product_query) !== mb_strtolower($previous['product_query'] ?? '')) {
             $previous = [];
@@ -369,7 +378,8 @@ final class Assistant
             && mb_stripos($previous_recipient, $recipient) === false))) {
             $previous = [];
         }
-        $excluded_use = self::quoted_criterion($result['excluded_use'] ?? '', $latest, $previous['excluded_use'] ?? '', 160);
+        $explicit_exclusions = AssistantCatalog::explicitly_excluded_categories($categories, $latest);
+        $excluded_use = self::quoted_criterion($result['excluded_use'] ?? '', $latest, reset($explicit_exclusions) ?: ($previous['excluded_use'] ?? ''), 160);
         $quoted_budget = self::quoted_criterion($result['budget_quote'] ?? '', $latest, '', 30);
         $limit = $quoted_budget !== '' && preg_match('/\d/', $quoted_budget)
             ? ($result['max_price'] ?? null)
@@ -379,7 +389,10 @@ final class Assistant
             array_slice(is_array($result['category_ids'] ?? null) ? $result['category_ids'] : [], 0, 3),
             static fn($id): bool => is_int($id) && isset($categories[$id])
         );
-        $requested_exclusions = is_array($result['exclude_category_ids'] ?? null) ? $result['exclude_category_ids'] : [];
+        $requested_exclusions = array_merge(
+            array_keys($explicit_exclusions),
+            is_array($result['exclude_category_ids'] ?? null) ? $result['exclude_category_ids'] : []
+        );
         if ($excluded_use !== '' && $excluded_use === ($previous['excluded_use'] ?? '')) {
             $requested_exclusions = array_merge($requested_exclusions, (array) ($previous['exclude_category_ids'] ?? []));
         }
@@ -387,7 +400,6 @@ final class Assistant
             array_slice($requested_exclusions, 0, 8),
             static fn($id): bool => is_int($id) && isset($categories[$id]) && ($excluded_use !== '' || !in_array($id, $category_ids, true))
         );
-        $queries = array_slice(is_array($result['search_queries'] ?? null) ? $result['search_queries'] : [], 0, 4);
         $quoted_purpose = self::quoted_criterion($result['purpose'] ?? '', $latest, '', 160);
         $plan = [
             'recipient' => $recipient ?: ($previous['recipient'] ?? ''),
@@ -399,7 +411,7 @@ final class Assistant
                 ? $previous['currency'] : (preg_match('/^[A-Z]{3}$/D', $currency) ? $currency : get_woocommerce_currency()),
             'category_ids' => array_values(array_diff(array_unique($category_ids), $excluded_categories)),
             'exclude_category_ids' => array_values(array_unique($excluded_categories)),
-            'search_queries' => array_values(array_filter(array_map(static fn($query): string => self::plan_text($query, 70), $queries))),
+            'search_queries' => $queries,
             'broad' => ($result['broad'] ?? null) === true,
         ];
         if ($plan['recipient'] !== '' && mb_stripos($plan['purpose'], $plan['recipient']) !== false) {

@@ -303,6 +303,48 @@ final class AssistantCatalog
         return array_unique(array_map('intval', $branch));
     }
 
+    public static function explicitly_excluded_categories(array $categories, string $request): array
+    {
+        preg_match_all('~(?<!\p{L})(?:без|нет|немає|не\h+має|without(?:\h+(?:an?|the))?|fără)\h+[\p{L}\p{N}]+(?:\h+[\p{L}\p{N}]+){0,5}~iu', $request, $matches);
+        if (!$matches[0]) {
+            return [];
+        }
+        $excluded = [];
+        foreach ($categories as $id => $category) {
+            $terms = self::product_name_terms($category['name']);
+            if (!$terms) {
+                continue;
+            }
+            $subject = implode('\h+', array_map(static function (string $term): string {
+                return preg_quote($term, '~') . (mb_strlen($term) >= 4 ? '\p{L}?' : '');
+            }, $terms));
+            foreach ($matches[0] as $candidate) {
+                if (preg_match('~^(?:без|нет|немає|не\h+має|without(?:\h+(?:an?|the))?|fără)\h+' . $subject . '(?![\p{L}\p{N}])~iu', $candidate, $quote)) {
+                    $excluded[$id] = $quote[0];
+                    break;
+                }
+            }
+        }
+        return $excluded;
+    }
+
+    public static function quoted_product_type(array $phrases, string $request): string
+    {
+        foreach ($phrases as $phrase) {
+            $terms = self::product_name_terms($phrase);
+            if (!$terms) {
+                continue;
+            }
+            $pattern = implode('\h+', array_map(static function (string $term): string {
+                return preg_quote($term, '~') . (mb_strlen($term) >= 4 ? '\p{L}{0,2}' : '');
+            }, $terms));
+            if (preg_match('~(?<![\p{L}\p{N}])' . $pattern . '(?![\p{L}\p{N}])~iu', $request, $matches)) {
+                return $matches[0];
+            }
+        }
+        return '';
+    }
+
     public static function candidates(array $plan, array $categories, array &$diagnostic): array
     {
         $groups = [];
