@@ -1136,3 +1136,6 @@ msgstr "Задайте мову, тон та інші інструкції дл�
 
 msgid "I couldn’t answer right now. Please contact our support team."
 msgstr "Зараз не вдалося відповісти. Зверніться до оператора підтримки."
+
+msgid "These products are in stock."
+msgstr "Ці товари є в наявності."

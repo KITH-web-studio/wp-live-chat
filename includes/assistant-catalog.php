@@ -214,7 +214,11 @@ final class AssistantCatalog
         foreach ($plan['category_ids'] as $category_id) {
             $groups[$category_id] = array_map('intval', wc_get_products(self::query_args(18) + ['product_category_id' => [$category_id]]));
         }
+        $name_terms = self::product_name_terms($plan['product_query'] ?? '');
         $lexical = self::text_matches($plan['search_queries']);
+        if ($name_terms) {
+            $lexical = array_values(array_unique(array_merge(self::text_matches($name_terms), $lexical)));
+        }
 
         // Interleave category samples so a large category does not crowd out other options.
         $ranked = [];
@@ -254,14 +258,23 @@ final class AssistantCatalog
                 break;
             }
         }
-        $products = array_slice(self::rank($products, $plan['search_queries']), 0, 12, true);
+        $products = array_slice(self::rank($products, $plan['search_queries'], $name_terms), 0, 12, true);
         $diagnostic['categories'] = array_values(array_intersect_key($categories, $groups));
         $diagnostic['excluded_categories'] = array_values(array_intersect_key($categories, array_fill_keys($plan['exclude_category_ids'], true)));
         $diagnostic['candidates'] = array_values(array_map(static fn(array $product): array => array_intersect_key($product, array_flip(['id', 'name', 'price'])), $products));
         return $products;
     }
 
-    private static function rank(array $products, array $phrases): array
+    private static function product_name_terms(string $name): array
+    {
+        preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($name), $matches);
+        return array_map(static function (string $word): string {
+            // Account for inflected Cyrillic names while preserving short names and product codes.
+            return preg_match('/^\p{Cyrillic}{6,}$/u', $word) ? mb_substr($word, 0, -1) : $word;
+        }, array_slice(array_unique($matches[0]), 0, 8));
+    }
+
+    private static function rank(array $products, array $phrases, array $name_terms): array
     {
         $scores = [];
         foreach ($products as $id => $product) {
@@ -284,7 +297,13 @@ final class AssistantCatalog
                 }
                 $best = max($best, $score * (1 - 0.12 * $position));
             }
-            $scores[$id] = $best;
+            $name_matches = 0;
+            foreach ($name_terms as $term) {
+                if (preg_match('~(?<![\p{L}\p{N}])' . preg_quote($term, '~') . '\p{L}*(?![\p{L}\p{N}])~u', $title)) {
+                    $name_matches++;
+                }
+            }
+            $scores[$id] = $best + ($name_terms && $name_matches === count($name_terms) ? 40 : 0);
         }
         arsort($scores, SORT_NUMERIC);
         return array_replace($scores, $products);

@@ -1136,3 +1136,6 @@ msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, 
 
 msgid "I couldn’t answer right now. Please contact our support team."
 msgstr "Nu am putut răspunde acum. Te rugăm să contactezi echipa de asistență."
+
+msgid "These products are in stock."
+msgstr "Aceste produse sunt în stoc."
