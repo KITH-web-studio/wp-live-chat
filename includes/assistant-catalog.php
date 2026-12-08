@@ -166,11 +166,17 @@ final class AssistantCatalog
 
         $roots = array_keys(self::assortment_groups($categories));
         $ids = array_slice(array_unique(array_merge($priority, array_slice($roots, 0, 10), $related, array_keys($categories))), 0, 24);
-        $examples = self::assortment_examples(array_slice($ids, 0, 12));
+        $examples = self::assortment_examples(array_slice($ids, 0, 6));
         $guide = [];
         foreach ($ids as $id) {
             $group = $categories[$id];
             $group['name'] = mb_substr($group['name'], 0, 100);
+            if ($group['about'] === '') {
+                unset($group['about']);
+            }
+            if (!$group['parent']) {
+                unset($group['parent']);
+            }
             if (isset($examples[$id])) {
                 $group['example'] = $examples[$id];
             }
@@ -204,7 +210,7 @@ final class AssistantCatalog
         foreach (is_array($records) ? $records : [] as $record) {
             $examples[(int) $record['term_id']] = [
                 'name' => mb_substr(self::plain($record['title']), 0, 100),
-                'use' => mb_substr(self::plain($record['description']), 0, 120),
+                'use' => mb_substr(self::plain($record['description']), 0, 90),
             ];
         }
         return $examples;
@@ -443,7 +449,7 @@ final class AssistantCatalog
             $ids = array_slice(array_unique(array_merge($ids, array_keys($products))), 0, 8);
         }
         $pool = [];
-        foreach (array_slice($ids, 0, 20) as $id) {
+        foreach (array_slice($ids, 0, 12) as $id) {
             $pool[$id] = $products[$id];
         }
         return $pool;

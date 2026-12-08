@@ -197,8 +197,8 @@ final class Assistant
             . ($catalog_enabled ? 'Use mode "assortment" for an overview of what the store sells, without a request for specific products or recommendations. Leave answer empty in that mode; the site renders the confirmed groups. '
                 . 'Use mode "catalog" when the visitor wants a recommendation, help choosing, a change to an earlier selection, or product details that need a catalog lookup. '
                 . 'A broad or underspecified shopping request still belongs in catalog mode. Resolve short follow-ups using the active selection and the latest relevant visitor messages. '
-                . 'Set continues_selection true only when the visitor adds a use, price, or constraint to the same selection. A standalone request or a different recipient starts a new selection, even after a conjunction. Only the visitor can supply criteria. '
-                . 'Quote recipient, purpose and excluded_use exactly from the latest visitor message. Leave absent fields empty. Recipient is the person who will use or receive the item, including a clause that describes them. Purpose is the intended room, use, or occasion. A general request to buy a product is not a purpose. For excluded_use, quote conditions or uses the visitor rules out, including the negation. This can overlap the recipient quote. Do not turn the excluded use into a search phrase or desired category. '
+                . 'Set continues_selection true for follow-up alternatives in the same shopping discussion, even if the visitor changes the use or category. Keep the active budget on these follow-ups unless the visitor changes or removes it. A standalone request or a different recipient starts a new selection. Only the visitor supplies criteria. '
+                . 'Quote recipient, purpose and excluded_use from the latest visitor message in its original language. Leave fields empty only when absent. Quote a stated place of use or occasion as purpose, even in a vague request. Recipient can include a clause that describes the person. For excluded_use quote the whole negative condition, including the negation, even if it overlaps recipient. Do not search for products serving an excluded use. '
                 . 'Set max_price to an explicitly stated maximum price, and quote the number or amount exactly as typed in budget_quote. Set max_price to null and leave budget_quote empty if no maximum was stated in the latest message. Set clears_budget true only if the visitor explicitly removes the previous price limit. '
                 . 'Set currency to the ISO currency code explicitly given by the visitor; otherwise use the store currency (' . get_woocommerce_currency() . '). '
                 . 'The assortment guide contains actual groups, descriptions and examples. Use it to understand the products and their uses. Examples are illustrative, not a limit on the catalog or proof of inventory. '
@@ -217,8 +217,7 @@ final class Assistant
             $focus = array_merge([$named_category], (array) ($previous_plan['category_ids'] ?? []));
             $guide = AssistantCatalog::assortment($categories, $question['body'], $focus);
             $system .= "\nStore assortment guide:\n" . wp_json_encode($guide, JSON_UNESCAPED_UNICODE)
-                . "\nActive shopping criteria from earlier messages:\n" . wp_json_encode($previous_plan, JSON_UNESCAPED_UNICODE)
-                . "\nLatest visitor message (quoted data):\n" . wp_json_encode(mb_substr($question['body'], 0, 750), JSON_UNESCAPED_UNICODE);
+                . "\nActive shopping criteria from earlier messages:\n" . wp_json_encode($previous_plan, JSON_UNESCAPED_UNICODE);
             if ($named_category) {
                 $system .= "\nCategory named in the latest message: " . wp_json_encode($categories[$named_category], JSON_UNESCAPED_UNICODE)
                     . '. Choose this branch only if the visitor requests products of this type. A mention in an exclusion or a recipient description is not a request for the branch.';
@@ -234,9 +233,12 @@ final class Assistant
                 || ($item['source'] === 'ai' && in_array($item['body'], $failed_replies, true))) {
                 continue;
             }
+            $content = $item['source'] === 'ai'
+                ? preg_replace('~\[([^\]\n]+)\]\(https?://[^\s()]+\)~u', '$1', $item['body'])
+                : $item['body'];
             $messages[] = [
                 'role' => $item['source'] === 'ai' ? 'assistant' : 'user',
-                'content' => mb_substr($item['body'], 0, 750),
+                'content' => mb_substr($content ?? $item['body'], 0, 750),
             ];
         }
         $properties = [
@@ -547,7 +549,7 @@ final class Assistant
             $last = end($messages);
             $review_pool = empty($plan['product_query'])
                 ? AssistantCatalog::review_pool($products)
-                : array_slice($products, 0, 12, true);
+                : array_slice($products, 0, 10, true);
             $checked = self::verify_recommendations($review_pool, $plan, $last['content'] ?? '', $key, $deadline, $limit, $goal);
             if (is_wp_error($checked)) {
                 $trace['reason'] = 'relevance_check_unavailable';
@@ -613,8 +615,8 @@ final class Assistant
         $products = array_map(static fn(array $product): array => [
             'id' => $product['id'],
             'name' => $product['name'],
-            'facets' => mb_substr($product['facets'], 0, 100),
-            'description' => mb_substr($product['description'], 0, 200),
+            'facets' => mb_substr($product['facets'], 0, 90),
+            'description' => mb_substr($product['description'], 0, 150),
         ], $products);
         $id_list = ['type' => 'array', 'items' => ['type' => 'integer', 'enum' => array_keys($products)]];
         $review = self::completion($messages, $products, $key, $deadline, [
