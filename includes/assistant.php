@@ -388,9 +388,10 @@ final class Assistant
             static fn($id): bool => is_int($id) && isset($categories[$id]) && ($excluded_use !== '' || !in_array($id, $category_ids, true))
         );
         $queries = array_slice(is_array($result['search_queries'] ?? null) ? $result['search_queries'] : [], 0, 4);
+        $quoted_purpose = self::quoted_criterion($result['purpose'] ?? '', $latest, '', 160);
         $plan = [
             'recipient' => $recipient ?: ($previous['recipient'] ?? ''),
-            'purpose' => self::quoted_criterion($result['purpose'] ?? '', $latest, $previous['purpose'] ?? '', 160),
+            'purpose' => $quoted_purpose ?: ($previous['purpose'] ?? ''),
             'excluded_use' => $excluded_use,
             'product_query' => $product_query ?: ($previous['product_query'] ?? ''),
             'max_price' => (is_int($limit) || is_float($limit)) && is_finite((float) $limit) && $limit >= 0 ? (float) $limit : null,
@@ -403,6 +404,22 @@ final class Assistant
         ];
         if ($plan['recipient'] !== '' && mb_stripos($plan['purpose'], $plan['recipient']) !== false) {
             $plan['purpose'] = $previous['purpose'] ?? '';
+        }
+        $purpose_categories = [];
+        if ($goal === 'recommend' && !$named_category && $product_query === '') {
+            $current_use = $quoted_purpose;
+            if ($current_use === '' && preg_match('~(?<!\p{L})(?:для|for|pentru)\h+[\p{L}\p{N}][\p{L}\p{N}\h-]{0,80}(?=[\h.!?]*$)~iu', trim($latest), $use)) {
+                $current_use = trim($use[0]);
+            }
+            if ($current_use !== '' && ($plan['recipient'] === '' || mb_stripos($current_use, $plan['recipient']) === false)) {
+                $purpose_categories = AssistantCatalog::categories_for_purpose($categories, $current_use);
+                if ($purpose_categories) {
+                    $plan['purpose'] = $current_use;
+                    if ($current_use !== ($previous['purpose'] ?? '')) {
+                        $plan['product_query'] = '';
+                    }
+                }
+            }
         }
         if ($plan['broad'] && $plan['purpose'] === self::plan_text($latest, 160) && !$previous) {
             $plan['purpose'] = '';
@@ -419,6 +436,10 @@ final class Assistant
             $branch = AssistantCatalog::category_branch([$named_category]);
             $selected_categories = array_values(array_intersect($plan['category_ids'], $branch));
             $plan['category_ids'] = array_values(array_unique(array_merge($selected_categories, [$named_category])));
+            $plan['strict_categories'] = true;
+            $plan['broad'] = false;
+        } elseif ($purpose_categories) {
+            $plan['category_ids'] = $purpose_categories;
             $plan['strict_categories'] = true;
             $plan['broad'] = false;
         } elseif ($goal !== 'information' && $excluded_use === '' && !empty($previous['strict_categories']) && !empty($previous['category_ids'])
