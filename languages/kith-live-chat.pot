@@ -1143,3 +1143,9 @@ msgstr ""
 
 msgid "These products are in stock."
 msgstr ""
+
+msgid "Here are the main categories in our catalog."
+msgstr ""
+
+msgid "Open the catalog"
+msgstr ""

@@ -108,17 +108,106 @@ final class AssistantCatalog
 
     public static function categories(): array
     {
-        $terms = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true, 'number' => 100, 'orderby' => 'count', 'order' => 'DESC']);
+        $terms = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC']);
         $categories = [];
         foreach (is_array($terms) ? $terms : [] as $term) {
             $categories[(int) $term->term_id] = [
                 'id' => (int) $term->term_id,
-                'name' => $term->name,
+                'name' => self::plain($term->name),
                 'about' => mb_substr(self::plain($term->description), 0, 140),
                 'parent' => (int) $term->parent,
             ];
         }
         return $categories;
+    }
+
+    public static function assortment_groups(array $categories): array
+    {
+        return array_filter($categories, static fn(array $group): bool => !isset($categories[$group['parent']]));
+    }
+
+    public static function assortment(array $categories, string $request, array $focus = []): array
+    {
+        if (!$categories) {
+            return [];
+        }
+
+        $words = array_filter(self::product_name_terms($request), static fn(string $word): bool => mb_strlen($word) >= 4);
+        $relevant = [];
+        foreach ($categories as $id => $group) {
+            $name = mb_strtolower($group['name']);
+            $about = mb_strtolower($group['about']);
+            $score = 0;
+            foreach ($words as $word) {
+                $score += str_contains($name, $word) ? 3 : (str_contains($about, $word) ? 1 : 0);
+            }
+            if ($score) {
+                $relevant[$id] = $score;
+            }
+        }
+        arsort($relevant, SORT_NUMERIC);
+
+        $priority = array_slice(array_values(array_unique(array_merge(
+            array_filter($focus, static fn($id): bool => is_int($id) && isset($categories[$id])),
+            array_keys($relevant)
+        ))), 0, 6);
+        $related = [];
+        foreach ($priority as $id) {
+            $parent = $categories[$id]['parent'];
+            if (isset($categories[$parent])) {
+                $related[] = $parent;
+            }
+        }
+        foreach ($categories as $id => $group) {
+            if (in_array($group['parent'], $priority, true)) {
+                $related[] = $id;
+            }
+        }
+
+        $roots = array_keys(self::assortment_groups($categories));
+        $ids = array_slice(array_unique(array_merge($priority, array_slice($roots, 0, 10), $related, array_keys($categories))), 0, 24);
+        $examples = self::assortment_examples(array_slice($ids, 0, 12));
+        $guide = [];
+        foreach ($ids as $id) {
+            $group = $categories[$id];
+            $group['name'] = mb_substr($group['name'], 0, 100);
+            if (isset($examples[$id])) {
+                $group['example'] = $examples[$id];
+            }
+            $guide[] = $group;
+        }
+        return $guide;
+    }
+
+    private static function assortment_examples(array $ids): array
+    {
+        global $wpdb;
+        $table = Store::table('catalog');
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $records = $wpdb->get_results($wpdb->prepare(
+            "SELECT term.term_id, product.title, product.description
+             FROM $wpdb->term_taxonomy AS term
+             JOIN $table AS product ON product.product_id = (
+                 SELECT relation.object_id
+                 FROM $wpdb->term_relationships AS relation
+                 JOIN $table AS indexed ON indexed.product_id = relation.object_id
+                 JOIN $wpdb->posts AS post ON post.ID = relation.object_id
+                 WHERE relation.term_taxonomy_id = term.term_taxonomy_id
+                   AND post.post_status = 'publish' AND post.post_password = ''
+                 ORDER BY relation.object_id LIMIT 1
+             )
+             WHERE term.taxonomy = 'product_cat' AND term.term_id IN ($placeholders)",
+            $ids
+        ), ARRAY_A);
+
+        $examples = [];
+        foreach (is_array($records) ? $records : [] as $record) {
+            $examples[(int) $record['term_id']] = [
+                'name' => mb_substr(self::plain($record['title']), 0, 100),
+                'use' => mb_substr(self::plain($record['description']), 0, 120),
+            ];
+        }
+        return $examples;
     }
 
     public static function sample_ids(array $categories): array

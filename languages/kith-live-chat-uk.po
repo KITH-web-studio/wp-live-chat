@@ -1139,3 +1139,9 @@ msgstr "Зараз не вдалося відповісти. Звернітьс�
 
 msgid "These products are in stock."
 msgstr "Ці товари є в наявності."
+
+msgid "Here are the main categories in our catalog."
+msgstr "Ось основні категорії нашого каталогу."
+
+msgid "Open the catalog"
+msgstr "Відкрити каталог"
