@@ -1133,3 +1133,6 @@ msgstr "Перевірка придатності товарів була нед
 
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте мову, тон та інші інструкції для помічника. За замовчуванням помічник відповідає мовою останнього повідомлення відвідувача."
+
+msgid "I couldn’t answer right now. Please contact our support team."
+msgstr "Зараз не вдалося відповісти. Зверніться до оператора підтримки."

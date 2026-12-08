@@ -1133,3 +1133,6 @@ msgstr "Проверка пригодности товаров была недо
 
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Задайте язык, тон и другие инструкции для помощника. По умолчанию помощник отвечает на языке последнего сообщения посетителя."
+
+msgid "I couldn’t answer right now. Please contact our support team."
+msgstr "Сейчас не удалось ответить. Обратитесь к оператору поддержки."

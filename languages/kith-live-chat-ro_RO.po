@@ -1133,3 +1133,6 @@ msgstr "Verificarea potrivirii produselor nu a fost disponibilă"
 
 msgid "Set the language, tone, or other instructions for the assistant. By default, replies follow the language of the visitor’s latest message."
 msgstr "Setează limba, tonul sau alte instrucțiuni pentru asistent. Implicit, răspunsurile folosesc limba celui mai recent mesaj al vizitatorului."
+
+msgid "I couldn’t answer right now. Please contact our support team."
+msgstr "Nu am putut răspunde acum. Te rugăm să contactezi echipa de asistență."
