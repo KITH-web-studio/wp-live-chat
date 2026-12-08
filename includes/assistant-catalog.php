@@ -434,16 +434,28 @@ final class AssistantCatalog
                 }
                 $best = max($best, $score * (1 - 0.12 * $position));
             }
-            $name_matches = 0;
-            foreach ($name_terms as $term) {
-                if (preg_match('~(?<![\p{L}\p{N}])' . preg_quote($term, '~') . '\p{L}*(?![\p{L}\p{N}])~u', $title)) {
-                    $name_matches++;
-                }
-            }
-            $scores[$id] = $best + ($name_terms && $name_matches === count($name_terms) ? 40 : 0);
+            $scores[$id] = $best + ($name_terms && self::title_matches($title, $name_terms) ? 40 : 0);
         }
         arsort($scores, SORT_NUMERIC);
         return array_replace($scores, $products);
+    }
+
+    private static function title_matches(string $title, array $terms): bool
+    {
+        $title = mb_strtolower($title);
+        foreach ($terms as $term) {
+            if (!preg_match('~(?<![\p{L}\p{N}])' . preg_quote($term, '~') . '\p{L}*(?![\p{L}\p{N}])~u', $title)) {
+                return false;
+            }
+        }
+        return $terms !== [];
+    }
+
+    public static function confirmed_named_products(array $plan, array $categories, array &$trace): array
+    {
+        $terms = self::product_name_terms($plan['product_query']);
+        $candidates = self::candidates($plan, $categories, $trace);
+        return array_filter($candidates, static fn(array $product): bool => self::title_matches($product['name'], $terms));
     }
 
     public static function shortlist(array $products, bool $diverse, int $limit): array

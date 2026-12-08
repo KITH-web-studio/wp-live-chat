@@ -165,6 +165,12 @@ final class Assistant
         }
         $catalog_enabled = function_exists('wc_get_product');
         $categories = $catalog_enabled ? AssistantCatalog::categories() : [];
+        if ($catalog_enabled) {
+            $availability = self::confirmed_availability($question['body'], $categories);
+            if ($availability !== null) {
+                return $availability;
+            }
+        }
         $named_category = AssistantCatalog::named_category($categories, $question['body']);
         $previous_plan = json_decode($chat['assistant_context'] ?? '', true);
         $previous_plan = is_array($previous_plan) ? $previous_plan : [];
@@ -296,6 +302,32 @@ final class Assistant
             $body .= "\n\n[" . __('Open the catalog', 'kith-live-chat') . '](' . str_replace(['(', ')'], ['%28', '%29'], $url) . ')';
         }
         return $body;
+    }
+
+    private static function confirmed_availability(string $question, array $categories): ?array
+    {
+        $question = trim(rtrim(trim($question), '?!'));
+        $prefix = '^(?:(?:а|і|and|și)\h+)?';
+        $has = '(?:у\h+вас\h+(?:есть|є)|есть\h+ли|чи\h+є|do\h+you\h+(?:have|stock)|ave[țt]i)';
+        if (!preg_match('~' . $prefix . $has . '\h+([^\r\n?!,]{2,90})$~iu', $question, $match)
+            && !preg_match('~' . $prefix . '([^\r\n?!,]{2,90}?)\h+' . $has . '$~iu', $question, $match)) {
+            return null;
+        }
+
+        $name = trim($match[1]);
+        $plan = [
+            'recipient' => '', 'purpose' => '', 'product_query' => $name, 'broad' => false,
+            'category_ids' => [], 'exclude_category_ids' => [], 'search_queries' => [$name],
+            'max_price' => null, 'currency' => get_woocommerce_currency(),
+        ];
+        $trace = ['plan' => $plan];
+        $cards = array_slice(AssistantCatalog::confirmed_named_products($plan, $categories, $trace), 0, 3, true);
+        if (!$cards) {
+            return null;
+        }
+        $trace['selected'] = array_keys($cards);
+        $body = self::recommendation($cards, false, '', __('These products are in stock.', 'kith-live-chat'));
+        return ['body' => $body, 'context' => $plan, 'trace' => $trace];
     }
 
     private static function correct_irrelevant_product(array $history, string $latest, string $previous_question, array $previous, array $categories): ?array
@@ -460,7 +492,9 @@ final class Assistant
             $plan['strict_categories'] = true;
             $plan['broad'] = false;
         }
-        return self::catalog_activity($plan, $categories, $goal, $messages, $key, $deadline);
+        $confirmed_purpose = count($purpose_categories) === 1 && $plan['recipient'] === ''
+            && ($excluded_use === '' || $plan['exclude_category_ids']);
+        return self::catalog_activity($plan, $categories, $goal, $messages, $key, $deadline, confirmed_purpose: $confirmed_purpose);
     }
 
     private static function budget_follow_up(string $latest, array $previous): ?array
@@ -526,7 +560,7 @@ final class Assistant
         return $plan;
     }
 
-    private static function catalog_activity(array $plan, array $categories, string $goal, array $messages, string $key, float $deadline, bool $local_budget = false): array|\WP_Error
+    private static function catalog_activity(array $plan, array $categories, string $goal, array $messages, string $key, float $deadline, bool $local_budget = false, bool $confirmed_purpose = false): array|\WP_Error
     {
         $trace = ['plan' => $plan, 'local_budget' => $local_budget];
         $response = ['context' => $plan];
@@ -585,12 +619,18 @@ final class Assistant
                 : array_slice($products, 0, 10, true);
             $checked = self::verify_recommendations($review_pool, $plan, $last['content'] ?? '', $key, $deadline, $limit, $goal);
             if (is_wp_error($checked)) {
-                $trace['reason'] = 'relevance_check_unavailable';
                 $trace['provider_error'] = $checked->get_error_message();
-                return $response + ['body' => self::public_failure(), 'trace' => $trace];
+                if (!$confirmed_purpose) {
+                    $trace['reason'] = 'relevance_check_unavailable';
+                    return $response + ['body' => self::public_failure(), 'trace' => $trace];
+                }
+            } else {
+                $trace['verified'] = true;
+                $selection['product_ids'] = $checked;
             }
-            $trace['verified'] = true;
-            $selection['product_ids'] = $checked;
+            if ($confirmed_purpose && !$selection['product_ids']) {
+                $selection['product_ids'] = AssistantCatalog::shortlist($products, false, $limit);
+            }
         } elseif (!empty($plan['strict_categories'])) {
             $selection['product_ids'] = AssistantCatalog::shortlist($products, $plan['broad'], $limit);
         }
